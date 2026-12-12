@@ -1,6 +1,6 @@
 # AgentSeal - agent guide
 
-The padlock for AI agents. Text can ask; only trusted records decide who gets paid; every action is proven on Solana.
+The seal that protects AI agents that touch money. Text can ask; only trusted records decide who gets paid; every decision is recorded on Solana.
 Hackathon: ComputeWorks Track 3 (Verifiable AI Agents), 12 Dec 2026. Spec + rules: the "AgentSeal" Claude Doc (Idea / Architecture / Build / Rules tabs).
 
 ## Map (folders mirror the Architecture tab)
@@ -12,7 +12,7 @@ Hackathon: ComputeWorks Track 3 (Verifiable AI Agents), 12 Dec 2026. Spec + rule
 | `src/lib/guardian/` | Guardian | `guardian.ts` pure rules R1-R8, `policy.json` = the rulebook (data, not code) |
 | `src/lib/tee/signer.ts` | swap point 1: Signer | MockSigner (real Ed25519, key in process), fallback only |
 | `src/lib/tee/remote.ts` + `tee/` | live signer | key sealed in a GCP Confidential VM (AMD SEV-SNP); AMD + Google attestation checked |
-| `src/lib/chain/chain.ts` | swap point 2: Chain | MockChain today; later Solana devnet via Solana Kit |
+| `src/lib/chain/chain.ts` + `devnet.ts` | swap point 2: Chain | MockChain for balances; `devnet.ts` writes memos + refund transfers to Solana devnet (Solana Kit, RPC failover) |
 | `src/lib/passport/` | Agent Passport | `verifyAgent()` - what LabelHop checks |
 | `src/lib/engine/` | orchestration | `state.ts` in-memory state, `records.ts` sign records, `run.ts` demo moments, `verify.ts` checker |
 | `src/app/api/demo/route.ts` | API | ONE POST endpoint, zod-validated (see NOTES.md for why POST) |
@@ -24,11 +24,11 @@ Hackathon: ComputeWorks Track 3 (Verifiable AI Agents), 12 Dec 2026. Spec + rule
 | `src/app/api/agent/route.ts` | live API | POST send/summary/status/approve/reset |
 | `src/app/live/*` | owner dashboard, 6 pages | Overview, Inbox (`?f=&rule=`), Run `/live/run/[id]`, Approvals, Policy, Proof (`?id=rec-x`). One poll in `LiveProvider` |
 | `src/components/live/` | dashboard parts | our builds of affectUI Pro patterns read from their docs: TraceWaterfall, GuardrailFunnel, ApprovalCard, BlockedOnYou, AgentLedger, AutonomyDial, ThreatModel. Palette: nook #d9531e, ledge #1f8a63 (validated) |
-| `src/app/story` + `src/components/story/` | presenter deck | 13 slides; scenario slides hold the lines to paste + live results. Keys: arrows, G grid, N notes, F full screen. Scenario texts = `SUGGESTIONS` in chat/script.ts |
+| `src/app/story` + `src/components/story/` | presenter deck | 14 slides; scenario slides hold the lines to paste + live results. Keys: arrows, G grid, N notes, F full screen. Scenario texts = `SUGGESTIONS` in chat/script.ts |
 | `src/components/aui/` | vendored affectUI free (MIT) | unmodified copies, eslint-ignored. Do not edit - wrap instead |
 
 ## Run
-Demo screens: `/story` (presenter deck, drives everything), `/shop/nook`, `/shop/ledge` (chat), `/live` (dashboard, open on a second screen). Old 3-panel demo stays at `/`.
+Demo screens: `/story` (presenter deck, drives everything), `/shop/nook`, `/shop/ledge` (chat), `/live` (dashboard, open on a second screen). Front door at `/`; old 3-panel demo at `/classic`.
 `npm run dev` -> http://localhost:3000. Toggle "Plain agent" / "With AgentSeal", click moments 1-6 in order.
 
 ## Rules (short form - full list in the Rules tab)
