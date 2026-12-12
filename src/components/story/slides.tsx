@@ -51,7 +51,7 @@ export const SLIDES: Slide[] = [
               ))}
             </div>
           </R>
-          <R i={4}><button onClick={() => act({ action: "reset" })} className="mt-8 text-xs font-medium text-[#9a9992] underline-offset-2 hover:underline">Reset the demo before starting</button></R>
+          <R i={4}><button onClick={() => act({ action: "reset" })} className="mt-8 text-xs font-medium text-[#9a9992] underline-offset-2 hover:underline">Reset demo</button></R>
         </div>
       </div>
     ),
