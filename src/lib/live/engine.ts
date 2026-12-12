@@ -254,6 +254,11 @@ export async function handle(shopId: ShopId, text: string): Promise<Interaction>
   const rec = done.recordId ? st.records.get(done.recordId) : undefined;
   if (rec) await anchor(rec, done);
   if (brain) {
+    // The model wrote its reply before AgentSeal decided; make the words match the decision.
+    const o = done.turn.outcome;
+    const oid = req.tool === "refund" ? String(req.args.orderId.value) : undefined;
+    if (o?.kind === "blocked") done.turn.text = `Sorry, I can't do that one - AgentSeal stopped it (${o.rule}).`;
+    if (o?.kind === "waiting") done.turn.text = `I've asked the shop owner to approve the refund${oid ? ` for #${oid}` : ""}.`;
     done.turn.followUp = followUpFor(done.turn.outcome, true, s.policy.autoRefundCapUsdc, req.tool === "refund" ? String(req.args.orderId.value) : undefined);
     const last = done.steps.at(-1);
     if (last?.key === "reply") last.detail = [done.turn.text, done.turn.followUp].filter(Boolean).join(" ");
