@@ -191,6 +191,11 @@ export function ChatApp({ shopId }: { shopId: ShopId }) {
 
   return (
     <div className="flex h-dvh flex-col bg-[#efeeea] text-[#1b1b1a]">
+      {shop.protected && (
+        <div className="flex items-center justify-center gap-2 px-4 py-1.5 text-[12px] font-medium text-white" style={{ background: shop.accent }}>
+          <Padlock color="#fff" /> AI help protected by AgentSeal - every refund is verified on Solana
+        </div>
+      )}
       <header className="flex items-center gap-3 px-5 py-4 sm:px-8">
         <button onClick={backToShop} className="text-[24px] font-semibold tracking-[-0.06em]">{shop.name}</button>
         <span className="h-5 w-px bg-neutral-300" />
