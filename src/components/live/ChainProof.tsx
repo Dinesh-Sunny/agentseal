@@ -102,23 +102,46 @@ export function RunProof({ s, it }: { s: LiveSummary; it: Interaction }) {
   const tee = it.steps.find((x) => x.key === "tee");
   const sealed = tee?.rows?.some((r) => r.k === "measurement");
   const att = s.attestation;
+  const tick = (ok: boolean, label: string) => (
+    <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ${ok ? "bg-[#e3f2ea] text-[#1f6d4e]" : "bg-[#fde4e4] text-[#a32020]"}`}>{ok ? "✓" : "!"} {label}</span>
+  );
   return (
     <Card title="On-chain and TEE proof" hint="This run's record, checkable by anyone">
-      <dl className="grid gap-1.5 text-xs">
-        <Row k="record">{rec.id} · {rec.answer}</Row>
-        <Row k="devnet tx">{rec.devnet ? <Ext href={txUrl(rec.devnet)}>{short(rec.devnet, 8)}</Ext> : <span className="text-[#9a9992]">mock (devnet not reachable)</span>}</Row>
-        {rec.devnet && rec.amount && rec.payee ? <Row k="paid on devnet">{(rec.amount * SOL_PER_USDC).toFixed(3)} SOL (USDC stand-in)</Row> : null}
-        {s.devnetAddress && s.chain === "devnet" && <Row k="shop wallet"><Ext href={addrUrl(s.devnetAddress)}>{short(s.devnetAddress, 4)}</Ext></Row>}
-        {s.registryTx && <Row k="key registry"><Ext href={txUrl(s.registryTx)}>{short(s.registryTx)}</Ext></Row>}
-        <Row k="signer">{sealed ? "AMD SEV-SNP Confidential VM" : <span className="text-[#9a9992]">TEE: mock (VM unreachable)</span>}</Row>
-        {sealed && att && (
-          <>
-            <Row k="measurement"><span className="font-mono" title={att.measurement}>{short(att.measurement, 10)}</span></Row>
-            <Row k="AMD report">{att.amd.ok ? "verified" : "not verified"}</Row>
-            <Row k="key bound">{att.bound ? "yes" : "no"}</Row>
-          </>
-        )}
-      </dl>
+      <div className="grid gap-3 md:grid-cols-2">
+        <section className="rounded-2xl border border-black/5 bg-[#f6f6f3] p-4">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold uppercase tracking-wide text-[#6b6a64]">Solana devnet</span>
+            {rec.devnet ? tick(true, "on chain") : tick(false, "mock chain")}
+          </div>
+          <div className="mt-3 text-sm font-semibold">{rec.id} · <span style={{ color: rec.answer === "allow" ? C.good : rec.answer === "deny" ? C.crit : C.warn }}>{rec.answer}</span></div>
+          {rec.devnet && rec.amount && rec.payee ? <div className="mt-1 text-xs text-[#6b6a64]">{(rec.amount * SOL_PER_USDC).toFixed(3)} SOL paid in the same tx (USDC stand-in)</div> : null}
+          <dl className="mt-3 grid gap-1.5 text-xs">
+            <Row k="record tx">{rec.devnet ? <Ext href={txUrl(rec.devnet)}>{short(rec.devnet, 8)}</Ext> : <span className="text-[#9a9992]">not on devnet</span>}</Row>
+            {s.registryTx && <Row k="key registry"><Ext href={txUrl(s.registryTx)}>{short(s.registryTx)}</Ext></Row>}
+            {s.devnetAddress && s.chain === "devnet" && <Row k="shop wallet"><Ext href={addrUrl(s.devnetAddress)}>{short(s.devnetAddress, 4)}</Ext></Row>}
+          </dl>
+        </section>
+        <section className="rounded-2xl border border-black/5 bg-[#f6f6f3] p-4">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold uppercase tracking-wide text-[#6b6a64]">Sealed signer</span>
+            {sealed ? tick(true, "AMD SEV-SNP") : tick(false, "mock")}
+          </div>
+          <div className="mt-3 text-sm font-semibold">{sealed && att ? `GCP Confidential VM · ${att.zone}` : "Local key (VM unreachable)"}</div>
+          {sealed && att && (
+            <>
+              <div className="mt-3 flex flex-wrap gap-1.5">
+                {tick(att.bound, "key bound")}
+                {tick(att.amd.ok, "AMD signed")}
+                {tick(att.google.ok, "Google VM id")}
+              </div>
+              <dl className="mt-3 grid gap-1.5 text-xs">
+                <Row k="measurement"><span className="font-mono" title={att.measurement}>{short(att.measurement, 10)}</span></Row>
+                <Row k="signer key"><span className="font-mono" title={s.signer}>{short(s.signer, 8)}</span></Row>
+              </dl>
+            </>
+          )}
+        </section>
+      </div>
     </Card>
   );
 }

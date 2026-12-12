@@ -252,7 +252,15 @@ export async function handle(shopId: ShopId, text: string): Promise<Interaction>
   if (!shop.protected) return plain(s, st, it, req);
   const done = await sealed(s, st, it, req);
   const rec = done.recordId ? st.records.get(done.recordId) : undefined;
-  if (rec) await anchor(rec, done);
+  if (rec) {
+    await anchor(rec, done);
+    // Re-run the checks now the devnet receipt exists, so the Run page shows the real chain check.
+    const proof = done.steps.find((x) => x.key === "proof");
+    if (proof) {
+      const checks = verify(rec.id);
+      Object.assign(proof, { status: checks.every((c) => c.ok) ? "ok" : "fail", detail: `${checks.filter((c) => c.ok).length} of ${checks.length} checks pass.`, rows: checks.map((c) => ({ k: c.label, v: c.ok ? "pass" : "fail" })) });
+    }
+  }
   {
     // The reply was written before AgentSeal decided; make the words match the decision.
     const o = done.turn.outcome;
@@ -374,7 +382,7 @@ async function sealed(s: LiveState, st: ShopState, it: Interaction, req: ToolReq
       detail: live ? `Ed25519 signature from the key sealed in a GCP Confidential VM (AMD SEV-SNP, ${live.zone}).` : "Ed25519 signature from the sealed key. MOCK TEE: the Confidential VM signer is not reachable.",
       rows: [{ k: "record", v: rec.id }, { k: "signer", v: `${rec.signer.slice(0, 16)}...` }, { k: "signature", v: `${rec.signature.slice(0, 16)}...` }, ...(live ? [{ k: "measurement", v: `${live.measurement.slice(0, 16)}...` }, { k: "AMD report", v: live.amd.ok ? "verified" : "not verified" }] : [])],
     },
-    live ? performance.now() - t0 : undefined,
+    live ? Math.round(performance.now() - t0) : undefined,
   );
 
   if (d.answer === "allow" && d.payee && d.amount) {
