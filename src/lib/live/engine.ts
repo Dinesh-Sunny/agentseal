@@ -126,7 +126,13 @@ function fresh(): LiveState {
 
 const g = globalThis as unknown as { __live?: LiveState };
 export const live = () => (g.__live ??= fresh());
-export const resetLive = () => (g.__live = fresh());
+export const resetLive = () => {
+  // Keep an attested Confidential VM signer across demo resets (re-attesting takes a few seconds).
+  const prev = g.__live?.signer;
+  g.__live = fresh();
+  if (prev?.tee === "amd-sev-snp") g.__live.signer = prev;
+  void ensureTee(g.__live);
+};
 const next = (s: LiveState, p: string) => `${p}-${String((s.seq[p] = (s.seq[p] ?? 0) + 1)).padStart(3, "0")}`;
 
 /** What Ollie asks for, per intent. Values copied from text are tagged with that text's source. */
@@ -564,6 +570,7 @@ function passport(s: LiveState) {
 
 export async function summary() {
   const s = live();
+  void ensureTee(s); // attest the VM signer as soon as the dashboard is open, not on the first record
   applyDue(s);
   const shop = (id: ShopId) => {
     const st = s.shops[id];
