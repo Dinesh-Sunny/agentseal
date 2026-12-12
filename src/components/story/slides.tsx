@@ -610,12 +610,13 @@ export const SLIDES: Slide[] = [
     notes: "Why trust the key: AMD's root key signs a chain down to this chip, the chip signs a report, the report contains a hash of our signing key, Google vouches for the VM, and the key registry memo puts that summary on Solana. Every record is signed by that key.",
     body: (s) => {
       const a = s?.attestation;
-      const node = (x: number, t: string, sub: string, fill: string, ok?: boolean) => (
+      const node = (x: number, t: string, sub: string, fill: string, ok?: boolean, pending?: string) => (
         <g>
           <rect x={x} y={70} width={150} height={96} rx={16} fill={fill} />
           <text x={x + 75} y={112} textAnchor="middle" fontSize={16} fontWeight={600}>{t}</text>
           <text x={x + 75} y={136} textAnchor="middle" fontSize={12} fill="#6b6a64">{sub}</text>
           {ok !== undefined && <text x={x + 75} y={192} textAnchor="middle" fontSize={13} fontWeight={600} fill={ok ? C.good : C.crit}>{ok ? "✓ checked" : "! not checked"}</text>}
+          {ok === undefined && pending && <text x={x + 75} y={192} textAnchor="middle" fontSize={13} fill="#9a9992">{pending}</text>}
         </g>
       );
       const xs = [20, 215, 410, 605, 800, 995];
@@ -630,7 +631,7 @@ export const SLIDES: Slide[] = [
               {node(xs[2], "SNP report", "measurement", "#efeafc", a ? a.amd.ok : undefined)}
               {node(xs[3], "Signing key", "hash in the report", "#efeafc", a ? a.bound : undefined)}
               {node(xs[4], "Google VM id", "project · zone", "#e6f0fb", a ? a.google.ok : undefined)}
-              {node(xs[5], "Key registry", "memo on Solana", "#e3f2ea", s ? !!s.registryTx : undefined)}
+              {node(xs[5], "Key registry", "memo on Solana", "#e3f2ea", s?.registryTx ? true : undefined, "written with the first record")}
               {xs.slice(0, 5).map((x) => <path key={x} d={`M${x + 152} 118 L${x + 193} 118`} stroke="#9a9992" strokeWidth={2} markerEnd="url(#ah3)" />)}
             </svg>
           </R>
