@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "AgentSeal - the padlock for AI agents",
+  title: "AgentSeal - protects AI agents that touch money",
   description: "Text can ask. Only trusted records decide who gets paid. Every action is proven on Solana.",
 };
 
