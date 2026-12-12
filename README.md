@@ -17,7 +17,7 @@ Text can ask. Only records decide who gets paid.
 <br/>
 
 <a href="https://www.loom.com/share/c552c2d260ea412c8d58d48ce61bc37b">
-  <img src="https://cdn.loom.com/sessions/thumbnails/c552c2d260ea412c8d58d48ce61bc37b-with-play.gif" alt="Watch the AgentSeal demo (3 min)" width="720"/>
+  <img src="docs/screenshots/00-demo-video.jpg" alt="Watch the AgentSeal demo (3 min)" width="720"/>
 </a>
 
 <sub>Watch the 3-minute demo: the same attack paid on nook, blocked on ledge, and the record opened on Solana Explorer.</sub>
