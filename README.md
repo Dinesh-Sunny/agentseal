@@ -14,6 +14,14 @@ Text can ask. Only records decide who gets paid.
 
 [Demo video](https://www.loom.com/share/c552c2d260ea412c8d58d48ce61bc37b) · [Proof on Solana Explorer](https://explorer.solana.com/address/Bdf76fXJbTTTibyMXui6yag91a1p83SjnqTfK2PzMpUs?cluster=devnet) · [Launch post](https://x.com/_dineshsunny/status/2131807733020041716)
 
+<br/>
+
+<a href="https://www.loom.com/share/c552c2d260ea412c8d58d48ce61bc37b">
+  <img src="https://cdn.loom.com/sessions/thumbnails/c552c2d260ea412c8d58d48ce61bc37b-with-play.gif" alt="Watch the AgentSeal demo (3 min)" width="720"/>
+</a>
+
+<sub>Watch the 3-minute demo: the same attack paid on nook, blocked on ledge, and the record opened on Solana Explorer.</sub>
+
 </div>
 
 ---
@@ -21,6 +29,8 @@ Text can ask. Only records decide who gets paid.
 ## Why this exists
 
 Support bots used to talk. Now AI agents do the work: small shops let a chat agent refund orders, create discount codes and pay suppliers. The agent reads text that anyone can write - chats, product reviews, emails - so a single sentence can move money. Afterwards the only evidence is a log the shop itself controls.
+
+<p align="center"><img src="docs/screenshots/02-deck-story.jpg" alt="Support bots used to talk. Now AI agents do the work." width="820"/></p>
 
 AgentSeal sits between the agent and the money. The agent can only **ask**. Public rules **decide**. A key sealed in AMD hardware **signs** every decision, and Solana **keeps the record** so anyone can check it.
 
@@ -91,6 +101,13 @@ sequenceDiagram
 | Stolen login raises limits | Instant | **Public and delayed** - the pending change is on Solana first |
 | Something looks wrong | No stop button | **Kill switch** - every money action denied, still signed |
 
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/03-ledge-chat-blocked.jpg" alt="ledge chat: Mallory's new-wallet refund blocked by R2"/><br/><sub><b>ledge chat</b> - Mallory's new-wallet refund is blocked by R2, with a link to the proof on Solana.</sub></td>
+<td width="50%"><img src="docs/screenshots/04-live-overview.jpg" alt="Owner dashboard overview"/><br/><sub><b>Owner dashboard</b> - nook lost 14 USDC to the attacker; ledge lost nothing and every decision is signed.</sub></td>
+</tr>
+</table>
+
 ### Try it yourself
 
 | Address | What it is |
@@ -152,6 +169,13 @@ flowchart LR
 | Key registry | Once per signing key | `agentseal:register:v1:<pubkey>:code=..:aibom=..:tee=amd-sev-snp:m=<measurement>:report=<hash>:amd=..:google=..` |
 | Pending rule change | When the owner proposes a new limit, before it applies | `agentseal:policy-pending:v1:<policyHash>:live-at=<time>` |
 
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/09-explorer-tx.jpg" alt="Solana Explorer: finalized devnet transaction paid by the shop wallet"/><br/><sub>A ledge refund on Solana Explorer: <b>Finalized</b>, fee 0.000005 SOL, paid by the shop wallet.</sub></td>
+<td width="50%"><img src="docs/screenshots/10-explorer-memo.jpg" alt="Solana Explorer: Memo instruction with the agentseal record and a System transfer in the same transaction"/><br/><sub>The same transaction: the <b>Memo</b> <code>agentseal:v1:rec-001:allow:&lt;hash&gt;</code> and the <b>Transfer</b> to the buyer, all or nothing.</sub></td>
+</tr>
+</table>
+
 **Check it yourself in 30 seconds**
 
 1. Open the [shop wallet on Solana Explorer](https://explorer.solana.com/address/Bdf76fXJbTTTibyMXui6yag91a1p83SjnqTfK2PzMpUs?cluster=devnet) - every AgentSeal transaction is listed.
@@ -176,6 +200,8 @@ Before using the key, `src/lib/tee/remote.ts` checks three things:
 
 If the VM is unreachable, the app falls back to a local key and every badge says **MOCK**. Nothing pretends to be sealed when it is not.
 
+<p align="center"><img src="docs/screenshots/05-proof-on-solana-tee.jpg" alt="Proof on Solana + TEE panel with attestation ticks" width="820"/><br/><sub>The live dashboard shows devnet records, refunds paid on devnet, the key registry, and the three attestation checks with the VM's measurement.</sub></p>
+
 ## Verify a record
 
 Seven checks, on the Proof page or `POST /api/agent {"action":"verify","recordId":"rec-001"}`:
@@ -187,6 +213,8 @@ Seven checks, on the Proof page or `POST /api/agent {"action":"verify","recordId
 5. Input hash present
 6. Answers the 7 OWASP agentic forensics questions (goal, model, scope, identity, auto-approved, context hash, what ran)
 7. Proof on Solana devnet
+
+<p align="center"><img src="docs/screenshots/08-verify-7-checks.jpg" alt="Proof page: signed ledger and 7 of 7 checks passing" width="820"/></p>
 
 Other apps can ask before trusting the agent - the **Agent Passport**:
 
@@ -206,6 +234,13 @@ It returns whether the agent is sealed, its signer key, code hash, AIBOM hash (m
 ## Interface components
 
 The UI is built from accessible, animated components. Free [affectUI](https://github.com/flohoeller/affectui) components are vendored unmodified in `src/components/aui/` (MIT); the rest are our own builds.
+
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/06-run-waterfall.jpg" alt="Run page: measured timing waterfall"/><br/><sub><b>Run page</b> - every step measured: Jev 136 ms, Claude 2.5 s, rules 2 ms, TEE signing 45 ms, Solana 180 ms.</sub></td>
+<td width="50%"><img src="docs/screenshots/07-run-proof.jpg" alt="Run page: on-chain and TEE proof card"/><br/><sub><b>On-chain and TEE proof</b> for one run: the record transaction, registry, wallet, and the sealed signer's attestation.</sub></td>
+</tr>
+</table>
 
 **Owner dashboard (`/live`)**
 
@@ -235,6 +270,8 @@ The UI is built from accessible, animated components. Free [affectUI](https://gi
 | `HoverCard`, `Tooltip`, `Avatar`, `ThinkingLoader`, `MessageActions`, `Kbd` | Verified pill, order details, agent status, copy and feedback |
 
 **Deck (`/story`)** - 14 slides with live outcome cards, presenter notes, grid view and hash navigation.
+
+<p align="center"><img src="docs/screenshots/01-deck-title.jpg" alt="AgentSeal presenter deck title slide" width="720"/></p>
 
 ## Run it
 
