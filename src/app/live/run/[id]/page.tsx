@@ -37,7 +37,7 @@ export default function Run() {
       />
       <section className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_440px]">
         <div className="grid min-w-0 content-start gap-5">
-          <Card title="Where the time went" hint="Click a span for details · arrow keys move · timings are mock until the real model and chain are wired">
+          <Card title="Where the time went" hint="Click a span for details · arrow keys move · Jev and model timings are real, the rest are estimates">
             <TraceWaterfall it={it} />
           </Card>
           {toolName && toolName !== "No" && (
