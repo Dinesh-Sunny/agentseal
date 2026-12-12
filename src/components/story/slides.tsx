@@ -143,7 +143,7 @@ export const SLIDES: Slide[] = [
     id: "how",
     chapter: "Product",
     title: "How AgentSeal works",
-    notes: "Text can ask, only records decide. Ollie turns a chat into a request, every value tagged with where it came from. The Guardian checks public rules. If allowed, a key sealed inside a TEE signs it, and the record goes on Solana. Anyone can verify it later.",
+    notes: "Text can ask, only records decide. Ollie turns a chat into a request, every value tagged with where it came from. The Guardian checks public rules. Allowed or denied, a key sealed in a Confidential VM signs the decision, and the record goes on Solana. Anyone can verify it later.",
     body: () => {
       const steps = [
         ["Text asks", "Chat, reviews, email - all untrusted"],

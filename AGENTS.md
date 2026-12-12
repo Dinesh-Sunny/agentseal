@@ -10,7 +10,8 @@ Hackathon: ComputeWorks Track 3 (Verifiable AI Agents), 12 Dec 2026. Spec + rule
 | `src/lib/fixtures.ts` | demo data | orders, wallets, the 6 demo moments (deterministic) |
 | `src/lib/agent/ollie.ts` | agent (Ollie) | scripted; can only ASK (returns a ToolRequest) |
 | `src/lib/guardian/` | Guardian | `guardian.ts` pure rules R1-R8, `policy.json` = the rulebook (data, not code) |
-| `src/lib/tee/signer.ts` | swap point 1: Signer | MockSigner today (real Ed25519, key in process); later Confidential Compute sidecar |
+| `src/lib/tee/signer.ts` | swap point 1: Signer | MockSigner (real Ed25519, key in process), fallback only |
+| `src/lib/tee/remote.ts` + `tee/` | live signer | key sealed in a GCP Confidential VM (AMD SEV-SNP); AMD + Google attestation checked |
 | `src/lib/chain/chain.ts` | swap point 2: Chain | MockChain today; later Solana devnet via Solana Kit |
 | `src/lib/passport/` | Agent Passport | `verifyAgent()` - what LabelHop checks |
 | `src/lib/engine/` | orchestration | `state.ts` in-memory state, `records.ts` sign records, `run.ts` demo moments, `verify.ts` checker |

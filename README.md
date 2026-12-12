@@ -8,8 +8,8 @@ AgentSeal sits between the agent and the money:
 
 1. **The agent can only ask.** Ollie (the shop agent, a real Claude model) turns a chat into a tool request. Every value is tagged with where it came from (`chat`, `review`, `record`...).
 2. **Public rules decide.** The Guardian checks rules R1-R9 in order: allow, deny or ask the owner (OWASP agent-control actions).
-3. **A sealed key signs.** Every decision becomes a signed record (Ed25519). The key is meant to live in a TEE (Solana Confidential Compute); today it is a clearly labelled mock.
-4. **Solana records it.** The record hash is written to Solana devnet with the Memo program, paid and signed by the same key - so the on-chain signer is the record signer. Allowed refunds pay the customer on devnet in the same transaction (devnet SOL stands in for USDC), the key is registered on-chain once, and pending rule changes are published before they go live.
+3. **A sealed key signs.** Every decision becomes a signed record (Ed25519). The key lives in a GCP Confidential VM (AMD SEV-SNP). Before trusting it the app checks AMD's signature on the attestation report (VCEK -> ASK -> ARK), that the report is bound to this key, and Google's identity token for the VM (`tee/`, `src/lib/tee/remote.ts`). If the VM is unreachable it falls back to a local key and the TEE badge says MOCK.
+4. **Solana records it.** The record hash is written to Solana devnet with the Memo program, paid by the shop's devnet wallet; the key registry memo links the sealed signing key and its attestation summary. Allowed refunds pay the customer on devnet in the same transaction (devnet SOL stands in for USDC), the key is registered on-chain once, and pending rule changes are published before they go live.
 5. **Anyone can verify.** Seven checks anyone can run (including the 7 forensics answers), plus an Agent Passport (`verifyAgent()`) other apps can call before trusting the agent.
 
 Built for **ComputeWorks - Track 3: Verifiable AI Agents (Solana)**, London, 12 Dec 2026.
@@ -77,17 +77,18 @@ Returns `sealed`, signer key, code hash (mock attestation), policy hash, record 
 | ASI Tool misuse | Agent calls refund with attacker args | Tool allowlist (R1), order checks (R3), amount = what was paid |
 | ASI Identity and privilege abuse | "It's Priya, I changed wallets" | Payee comes only from the order record, never from text |
 | ASI Human-in-the-loop bypass | Big refunds go through silently | R7 cap: owner approval, and the approval is signed too |
-| ASI Rogue or changed policy | Stolen login quietly raises limits | Rule changes are public and delayed (24 h in production, 30 s on stage) |
+| ASI Rogue or changed policy | Stolen login quietly raises limits | Rule changes are public and delayed (configurable delay: 24 h intended in production, 30 s on stage) |
 | ASI Repudiation / missing audit | No proof of why money moved | Signed record per decision + Solana devnet memo + 7-check verifier |
 
-Agent-control actions follow OWASP ACS: **allow / deny / ask / modify**. Each record answers the forensics questions: who asked, what, with which inputs (hash), under which policy (hash), what was decided, by which key, and where it is anchored.
+Agent-control answers follow OWASP ACS (**allow / deny / ask**; modify is not used). Each record answers the forensics questions: who asked, what, with which inputs (hash), under which policy (hash), what was decided, by which key, and where it is anchored.
 
 ## What's real vs mocked
 
 | Real | Mocked (swappable behind an interface) |
 |---|---|
-| Claude planning Ollie's actions (Anthropic API or AI Gateway) | TEE and attestation: `Signer` interface, Confidential Compute sidecar next |
+| Claude planning Ollie's actions (Anthropic API or AI Gateway) | Guardian runs in the app server; only signing is sealed in the TEE |
 | Jev routing (TypeSafe) | USDC: devnet SOL stands in (1 USDC = 0.001 SOL) |
+| Signing key sealed in a GCP Confidential VM (AMD SEV-SNP), attestation checked | Code hash is not yet pinned to an attested launch measurement |
 | Guardian rules R1-R9 with full rule trace | |
 | Ed25519 signed records + 7-check verifier | |
 | Solana devnet record per decision, refunds paid in devnet SOL, key registry memo, pending-policy memo | |
