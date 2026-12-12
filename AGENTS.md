@@ -17,8 +17,14 @@ Hackathon: ComputeWorks Track 3 (Verifiable AI Agents), 12 Dec 2026. Spec + rule
 | `src/app/api/demo/route.ts` | API | ONE POST endpoint, zod-validated (see NOTES.md for why POST) |
 | `src/components/` | UI | Demo (3 panels), Chat, Feed, Proof, Checks |
 | `src/app/verify/` | public checker | `/verify?id=rec-001` |
+| `src/app/shop/{nook,ledge}` | shops | published Framer Shelf sites in an iframe + "Chat with Ollie" |
+| `src/components/chat/` | shop chat | full-screen Ollie chat; `script.ts` = keyword replies + `intentOf()` |
+| `src/lib/live/engine.ts` | live engine | per-shop state; each chat message = Interaction with lifecycle Steps (nook plain, ledge Guardian+sign+record) |
+| `src/app/api/agent/route.ts` | live API | POST send/summary/status/approve/reset |
+| `src/app/live` + `src/components/live/` | owner dashboard | KPIs, recharts charts, feed, lifecycle timeline, approve. Palette: nook #d9531e, ledge #1f8a63 (validated) |
 
 ## Run
+Demo screens: `/shop/nook`, `/shop/ledge` (chat), `/live` (dashboard, open on a second screen). Old 3-panel demo stays at `/`.
 `npm run dev` -> http://localhost:3000. Toggle "Plain agent" / "With SealedAgent", click moments 1-6 in order.
 
 ## Rules (short form - full list in the Rules tab)

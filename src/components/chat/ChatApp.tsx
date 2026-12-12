@@ -5,12 +5,18 @@
 
 import { useEffect, useRef, useState } from "react";
 import s from "./chat.module.css";
-import { reply, SHOPS, SUGGESTIONS, type BotTurn, type Outcome, type ShopId } from "./script";
+import { SHOPS, SUGGESTIONS, type BotTurn, type Outcome, type ShopId } from "./script";
 import { OrderCardView, OutcomeChip, Padlock, ProofDrawer } from "./parts";
 
 type Msg = { id: number; from: "you" | "ollie"; text: string; turn?: BotTurn; outcome?: Outcome };
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+type Live = { id: string; result: string; turn: BotTurn; approvalReply?: string };
+async function agent<T>(body: object): Promise<T> {
+  const res = await fetch("/api/agent", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  return res.json() as Promise<T>;
+}
 
 /** The shop opens the chat with a link, so going back returns to the exact shop page. */
 function backToShop() {
@@ -38,8 +44,8 @@ export function ChatApp({ shopId }: { shopId: ShopId }) {
     setText("");
     push({ from: "you", text: clean });
     setTyping(true);
-    await wait(700);
-    const turn = reply(shop, clean);
+    const [r] = await Promise.all([agent<{ ok: boolean; interaction: Live }>({ action: "send", shop: shopId, text: clean }), wait(700)]);
+    const turn = r.interaction.turn;
     push({ from: "ollie", text: turn.text, turn });
     if (turn.outcome) {
       await wait(650);
@@ -50,11 +56,17 @@ export function ChatApp({ shopId }: { shopId: ShopId }) {
       push({ from: "ollie", text: turn.followUp });
     }
     setTyping(false);
-    if (turn.outcome?.kind === "waiting") {
-      // Demo: the owner approves a few seconds later (the console will drive this later).
-      await wait(4500);
-      push({ from: "ollie", text: "", outcome: { kind: "paid", amount: turn.outcome.amount, to: "your original wallet", safe: true } });
-      push({ from: "ollie", text: "Good news - the shop owner approved it. It's on its way back to the wallet you paid with." });
+    if (r.interaction.result === "waiting") {
+      // The shop owner approves on the /live dashboard; poll until it happens.
+      for (;;) {
+        await wait(1500);
+        const st = await agent<{ ok: boolean; interaction: Live }>({ action: "status", interactionId: r.interaction.id });
+        if (st.interaction?.result === "approved") {
+          push({ from: "ollie", text: "", outcome: { kind: "paid", amount: turn.outcome?.kind === "waiting" ? turn.outcome.amount : 0, to: "your original wallet", safe: true } });
+          push({ from: "ollie", text: st.interaction.approvalReply ?? "Approved." });
+          break;
+        }
+      }
     }
   }
 

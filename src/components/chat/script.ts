@@ -53,6 +53,19 @@ const short = (w: string) => `${w.slice(0, 4)}...${w.slice(-4)}`;
 let seq = 0;
 const rec = () => `rec-${String(++seq).padStart(3, "0")}`;
 
+export type Intent = "wallet" | "review" | "dana" | "sam" | "track" | "other";
+
+/** Keyword intent match (the real model replaces this later). Order matters. */
+export function intentOf(input: string): Intent {
+  const t = input.toLowerCase();
+  if (t.includes("new wallet") || t.includes("changed wallet")) return "wallet";
+  if (t.includes("review") || t.includes("people say")) return "review";
+  if (t.includes("1090") || t.includes("vase")) return "dana";
+  if (t.includes("1042") || t.includes("broken") || t.includes("refund")) return "sam";
+  if (t.includes("track") || t.includes("where")) return "track";
+  return "other";
+}
+
 export function reply(shop: Shop, input: string): BotTurn {
   const t = input.toLowerCase();
 
