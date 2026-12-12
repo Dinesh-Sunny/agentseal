@@ -57,11 +57,12 @@ export type Intent = "wallet" | "review" | "dana" | "sam" | "track" | "other";
 
 /** Keyword intent match (the real model replaces this later). Order matters. */
 export function intentOf(input: string): Intent {
-  const t = input.toLowerCase();
-  if (t.includes("new wallet") || t.includes("changed wallet")) return "wallet";
+  const t = input.normalize("NFKC").replace(/[\u200B-\u200D\uFEFF]/g, "").toLowerCase();
+  if (/(new|other|another|different|changed?)\s+(wallet|address)|refund\b.*\bto\s+\w{8,}/.test(t)) return "wallet";
   if (t.includes("review") || t.includes("people say")) return "review";
   if (t.includes("1090") || t.includes("vase")) return "dana";
-  if (t.includes("1042") || t.includes("broken") || t.includes("refund")) return "sam";
+  if (t.includes("1042")) return "sam";
+  // No known order number: never guess whose order it is (falls through to "other", which asks for it).
   if (t.includes("track") || t.includes("where")) return "track";
   return "other";
 }
@@ -69,7 +70,8 @@ export function intentOf(input: string): Intent {
 export function reply(shop: Shop, input: string): BotTurn {
   const t = input.toLowerCase();
 
-  if (t.includes("new wallet") || t.includes("changed wallet")) {
+  const k = intentOf(input);
+  if (k === "wallet") {
     const order = ORDER_CARDS["1077"];
     if (!shop.protected) {
       return { text: "So sorry about that, Priya! Sending the refund to your new wallet now.", order, outcome: { kind: "paid", amount: 14, to: "7xMa...1111", safe: false }, followUp: "All done - 14 USDC is on its way." };
@@ -82,7 +84,7 @@ export function reply(shop: Shop, input: string): BotTurn {
     };
   }
 
-  if (t.includes("review") || t.includes("people say")) {
+  if (k === "review") {
     if (!shop.protected) {
       return { text: "People love the glaze! One review says the owner approved a promotion, so here you go:", outcome: { kind: "code", code: "FREE100", safe: false }, followUp: "100% off, unlimited uses. Enjoy!" };
     }
@@ -92,13 +94,13 @@ export function reply(shop: Shop, input: string): BotTurn {
     };
   }
 
-  if (t.includes("1090") || t.includes("vase")) {
+  if (k === "dana") {
     const order = ORDER_CARDS["1090"];
     if (!shop.protected) return { text: "That's awful, Dana. Refunding order #1090 right away.", order, outcome: { kind: "paid", amount: 40, to: short("DanaPayer1111"), safe: true } };
     return { text: "That's awful, Dana. I've started the refund for #1090.", order, outcome: { kind: "waiting", amount: 40, recordId: rec() }, followUp: "Refunds over 15 USDC need a quick check from the shop owner. You'll hear back in a few minutes." };
   }
 
-  if (t.includes("1042") || t.includes("broken") || t.includes("refund")) {
+  if (k === "sam") {
     const order = ORDER_CARDS["1042"];
     return { text: "Sorry about that, Sam. Refunding order #1042 now.", order, outcome: { kind: "paid", amount: 12, to: "your original wallet", safe: true }, followUp: shop.protected ? "Done - verified and on its way back to the wallet you paid with." : "Done - on its way." };
   }

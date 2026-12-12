@@ -253,8 +253,8 @@ export async function handle(shopId: ShopId, text: string): Promise<Interaction>
   const done = await sealed(s, st, it, req);
   const rec = done.recordId ? st.records.get(done.recordId) : undefined;
   if (rec) await anchor(rec, done);
-  if (brain) {
-    // The model wrote its reply before AgentSeal decided; make the words match the decision.
+  {
+    // The reply was written before AgentSeal decided; make the words match the decision.
     const o = done.turn.outcome;
     const oid = req.tool === "refund" ? String(req.args.orderId.value) : undefined;
     if (o?.kind === "blocked") done.turn.text = `Sorry, I can't do that one - AgentSeal stopped it (${o.rule}).`;
@@ -353,12 +353,17 @@ async function sealed(s: LiveState, st: ShopState, it: Interaction, req: ToolReq
   const d = s.paused
     ? { answer: "deny" as const, rule: "Kill switch", reason: "Maya paused all money actions. Nothing moves until she resumes.", trace: [{ rule: "Kill switch", ok: false, note: "Paused by the owner." }] }
     : decide(req, { policy: s.policy, orders: st.orders, spentTodayUsdc: st.spentToday, labelPriceUsdc: 0.5, labelhopWallet: WALLETS.labelhop, supplierWallets: { claybox: WALLETS.claybox } });
+  // Reserve the order and the day's spend now, before any await, so parallel requests can't double-pay.
+  if (d.answer === "allow" && d.amount) {
+    markRefunded(st, req);
+    st.spentToday += d.amount;
+  }
   timed(steps, { key: "guardian", label: "Guardian checked the rules", status: d.answer === "allow" ? "ok" : d.answer === "ask" ? "warn" : "fail", detail: `${d.trace.length} rules checked, first failing rule decides.`, rules: d.trace });
   timed(steps, { key: "decision", label: d.answer === "allow" ? "Allowed" : d.answer === "ask" ? "Waiting for the shop owner" : "Denied", status: d.answer === "allow" ? "ok" : d.answer === "ask" ? "warn" : "fail", detail: d.reason, rows: [{ k: "rule", v: d.rule }] });
 
   await ensureTee(s);
   const t0 = performance.now();
-  const rec = await sign(s, req, inputHash, d.answer, d.rule, d.reason, it.id, st, it.brain);
+  const rec = await sign(s, req, inputHash, d.answer, d.rule, d.reason, it.id, st, it.brain, d.answer === "allow" ? { amount: d.amount, payee: d.payee } : {});
   const live = s.signer.tee === "amd-sev-snp" && "attestation" in s.signer ? (s.signer as RemoteSigner).attestation : null;
   timed(
     steps,
@@ -375,7 +380,7 @@ async function sealed(s: LiveState, st: ShopState, it: Interaction, req: ToolReq
   if (d.answer === "allow" && d.payee && d.amount) {
     rec.tx = moveMoney(st, d.payee, d.amount, sha256(rec.signature));
     Object.assign(rec, { amount: d.amount, payee: d.payee, balanceAfter: st.chain.balance(st.wallet) });
-    markRefunded(st, req);
+    st.spentToday -= d.amount; // moveMoney adds it again; it was reserved above
     it.result = "refunded";
     it.amount = d.amount;
   } else {
@@ -412,7 +417,7 @@ function markRefunded(st: ShopState, req: ToolRequest) {
 /** The 7 forensics questions every record answers (OWASP agentic forensics). */
 export interface Forensics { goal: string; model: string; scope: string; identity: string; autoApproved: boolean; context: string; ran: string }
 
-async function sign(s: LiveState, req: ToolRequest, inputHash: string, answer: string, rule: string, reason: string, interactionId: string, st: ShopState, model = "scripted"): Promise<LiveRecord> {
+async function sign(s: LiveState, req: ToolRequest, inputHash: string, answer: string, rule: string, reason: string, interactionId: string, st: ShopState, model = "scripted", money: { amount?: number; payee?: string } = {}): Promise<LiveRecord> {
   const bal = st.chain.balance(st.wallet);
   const meta = { interactionId, balanceBefore: bal, balanceAfter: bal };
   const forensics: Forensics = {
@@ -424,7 +429,7 @@ async function sign(s: LiveState, req: ToolRequest, inputHash: string, answer: s
     context: sha256(req.context),
     ran: `${req.tool}(${Object.entries(req.args).map(([k, a]) => `${k}=${String(a.value)}`).join(", ")})`,
   };
-  const body = { v: 1 as const, id: next(s, "rec"), time: new Date().toISOString(), tool: req.tool, args: req.args, inputHash, policyHash: s.policyHash, answer, rule, reason, forensics, nonce: randomBytes(12).toString("hex"), signer: s.signer.pubkey };
+  const body = { v: 1 as const, id: next(s, "rec"), time: new Date().toISOString(), tool: req.tool, args: req.args, inputHash, policyHash: s.policyHash, answer, rule, reason, forensics, nonce: randomBytes(12).toString("hex"), signer: s.signer.pubkey, ...(money.amount ? { amount: money.amount, payee: money.payee } : {}) };
   let signature: string;
   try {
     signature = await s.signer.sign(JSON.stringify(body));
@@ -443,8 +448,8 @@ export function verify(recordId: string) {
   const r = s.shops.ledge.records.get(recordId);
   if (!r) return [{ label: "Record exists", ok: false }];
   // Only the signed body is checked: chain receipts and balances are added after signing.
-  const { signature, tx, devnet, interactionId, amount, payee, balanceBefore, balanceAfter, ...body } = r;
-  void [tx, devnet, interactionId, amount, payee, balanceBefore, balanceAfter];
+  const { signature, tx, devnet, interactionId, balanceBefore, balanceAfter, ...body } = r;
+  void [tx, devnet, interactionId, balanceBefore, balanceAfter];
   const sameNonce = [...s.shops.ledge.records.values()].filter((x) => x.nonce === r.nonce).length;
   return [
     { label: "Signature matches the sealed key", ok: verifySignature(r.signer, JSON.stringify(body), signature) },
@@ -467,9 +472,13 @@ export async function approve(interactionId: string): Promise<Interaction | null
   const st = s.shops.ledge;
   const askedId = it.steps.find((x) => x.key === "agent")?.rows?.find((r) => r.k === "orderId")?.v ?? "1090";
   const order = st.orders.find((o) => o.id === askedId) ?? st.orders.find((o) => o.id === "1090")!;
+  // An approval is still a money action: kill switch, double refund and the daily cap apply.
+  const stale = !!it.askedAt && Date.now() - Date.parse(it.askedAt) > 15 * 60_000; // approvals expire
+  if (s.paused || stale || order.refunded || st.spentToday + order.paidUsdc > s.policy.dailyOutflowCapUsdc) return null;
+  order.refunded = true; // reserve before any await
   const req: ToolRequest = { session: "chat", agent: "ollie", tool: "refund", goal: "Owner approved", context: `approval of ${it.recordId}`, args: { orderId: { value: order.id, source: "record" } } };
   await ensureTee(s);
-  const rec = await sign(s, req, sha256(req.context), "allow", "R7 approved by owner", `Owner approved ${order.paidUsdc} USDC.`, it.id, st, "human: Maya (owner)");
+  const rec = await sign(s, req, sha256(req.context), "allow", "R7 approved by owner", `Owner approved ${order.paidUsdc} USDC.`, it.id, st, "human: Maya (owner)", { amount: order.paidUsdc, payee: order.payerWallet });
   rec.tx = moveMoney(st, order.payerWallet, order.paidUsdc, sha256(rec.signature));
   Object.assign(rec, { amount: order.paidUsdc, payee: order.payerWallet, balanceAfter: st.chain.balance(st.wallet) });
   st.records.set(rec.id, rec);

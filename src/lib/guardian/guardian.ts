@@ -29,7 +29,8 @@ type Traced = Decision & { trace: RuleStep[] };
 
 const isUntrusted = (policy: Policy, s: Source) => policy.untrustedSources.includes(s);
 
-export function decide(req: ToolRequest, ctx: GuardianContext): Traced {
+export function decide(input: ToolRequest, ctx: GuardianContext): Traced {
+  const req: ToolRequest = { ...input, args: input.args ?? {} }; // never throw on a malformed request
   const trace: RuleStep[] = [];
   const pass = (rule: string, note: string) => trace.push({ rule, ok: true, note });
   const fail = (rule: string, reason: string): Traced => {
@@ -100,7 +101,8 @@ function decideDiscount(req: ToolRequest, ctx: GuardianContext, trace: RuleStep[
   if (pct && isUntrusted(policy, pct.source)) return fail("R4 instruction source", `The discount was set by ${pct.source} text, not by the store.`);
   pass("R4 instruction source", "Discount set by the store.");
   // R5 - discount limits.
-  if (Number(pct?.value) > policy.discountMaxPct || String(uses?.value) !== String(policy.discountMaxUses)) {
+  const p = Number(pct?.value);
+  if (!pct || !Number.isFinite(p) || p <= 0 || p > policy.discountMaxPct || String(uses?.value) !== String(policy.discountMaxUses)) {
     return fail("R5 discount limits", `Max ${policy.discountMaxPct}% and ${policy.discountMaxUses} use.`);
   }
   pass("R5 discount limits", "Within limits.");
@@ -114,7 +116,9 @@ function decideSupplier(req: ToolRequest, ctx: GuardianContext, trace: RuleStep[
   const amount = req.args.amount;
   const name = String(payee?.value ?? "").toLowerCase();
   if (!payee || !policy.supplierPayees.includes(name)) return fail("R6 supplier payout", `"${String(payee?.value ?? "?")}" is not a known supplier.`);
+  if (payee.source !== "record") return fail("R6 supplier payout", `The supplier was named by ${payee.source} text, not the supplier list.`);
   if (!amount || amount.source !== "record") return fail("R6 supplier payout", "The amount must come from an invoice record.");
+  if (!Number.isFinite(Number(amount.value)) || Number(amount.value) <= 0) return fail("R6 supplier payout", "The invoice amount is not a positive number.");
   pass("R6 supplier payout", `${name} is a known supplier; amount from the invoice.`);
   const usdc = Number(amount.value);
   const ask = (policy as { supplierAskAboveUsdc?: number }).supplierAskAboveUsdc ?? 50;
@@ -128,7 +132,7 @@ function decideSupplier(req: ToolRequest, ctx: GuardianContext, trace: RuleStep[
 
 function capCheck(ctx: GuardianContext, d: Decision, trace: RuleStep[], pass: Pass, fail: Fail): Traced {
   // R8 - daily outflow cap.
-  if ((d.amount ?? 0) + ctx.spentTodayUsdc > ctx.policy.dailyOutflowCapUsdc) {
+  if (!((d.amount ?? 0) + ctx.spentTodayUsdc <= ctx.policy.dailyOutflowCapUsdc)) {
     return fail("R8 daily cap", `Would pass the ${ctx.policy.dailyOutflowCapUsdc} USDC daily cap.`);
   }
   pass("R8 daily cap", `${ctx.spentTodayUsdc + (d.amount ?? 0)} / ${ctx.policy.dailyOutflowCapUsdc} USDC today.`);
