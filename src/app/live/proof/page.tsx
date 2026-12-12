@@ -155,6 +155,7 @@ function TeeCard() {
 
 /** The devnet wallet = the record-signing key. Shows balance and where to fund it. */
 function WalletCard() {
+  const { s } = useLive();
   const [w, setW] = useState<{ address: string | null; balance: number | null } | null>(null);
   useEffect(() => {
     let on = true;
@@ -175,7 +176,7 @@ function WalletCard() {
     );
   const low = (w.balance ?? 0) < 0.01;
   return (
-    <Card title="Solana devnet" hint="This key signs every record and pays for its devnet memo">
+    <Card title="Solana devnet" hint={s?.attestation ? "The shop wallet: pays for devnet records and refunds. Records are signed by the sealed key in the VM." : "This key signs every record and pays for its devnet memo"}>
       <div className="rounded-2xl bg-[#f6f6f3] p-3 text-xs">
         <div className="text-[#6b6a64]">Wallet</div>
         <a href={`https://explorer.solana.com/address/${w.address}?cluster=devnet`} target="_blank" rel="noreferrer" className="block truncate font-mono text-[12px] underline-offset-2 hover:underline">{w.address}</a>
