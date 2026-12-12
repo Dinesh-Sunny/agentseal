@@ -16,7 +16,7 @@ export default function Overview() {
   const running = s.interactions.slice(0, 5);
   return (
     <>
-      <PageHead title="Overview" sub="Two shops, same customers, same messages. One agent is sealed." />
+      <PageHead title="Overview" sub="Two shops get the same customers and messages; only ledge is protected by AgentSeal." />
       <section className="grid grid-cols-2 gap-3 md:grid-cols-3 2xl:grid-cols-6">
         <Kpi label="nook wallet" value={`${s.nook.balance}`} unit="USDC" dot={C.nook} sub="unprotected" />
         <Kpi label="ledge wallet" value={`${s.ledge.balance}`} unit="USDC" dot={C.ledge} sub="AgentSeal" />
@@ -29,7 +29,7 @@ export default function Overview() {
       <ChainProof s={s} />
 
       <section className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
-        <Card title="Wallet balance" hint="Every refund moves a line. Watch nook fall when the stranger asks.">
+        <Card title="Wallet balance" hint="Each refund moves a line; nook drops when the stranger is paid.">
           <BalanceChart s={s} />
         </Card>
         <Card title="Running now" hint="Latest chats - click to open the run" right={<Link href="/live/inbox" className="text-xs font-medium text-[#6b6a64] hover:text-black">All →</Link>}>

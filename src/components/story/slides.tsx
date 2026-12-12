@@ -66,7 +66,7 @@ export const SLIDES: Slide[] = [
         left={
           <>
             <R i={0}><Eyebrow>The problem</Eyebrow></R>
-            <R i={1}><Big className="mt-3">Shop agents can move money. Anyone can talk to them.</Big></R>
+            <R i={1}><Big className="mt-3">Shop agents can move money, and anyone can talk to them.</Big></R>
             <div className="mt-[4vh] grid gap-3">
               {[
                 ["1", "They hold the key", "Refunds, discounts and supplier payments run without a human."],
@@ -108,12 +108,12 @@ export const SLIDES: Slide[] = [
       <div className="grid h-full content-center gap-[4vh]">
         <div>
           <R i={0}><Eyebrow>The story</Eyebrow></R>
-          <R i={1}><Big className="mt-3">Two shops. Same agent. One is sealed.</Big></R>
+          <R i={1}><Big className="mt-3">Two shops run the same agent. Only ledge puts AgentSeal in front of it.</Big></R>
         </div>
         <div className="grid gap-5 md:grid-cols-2">
           {([
             ["nook", "Bristol · plain agent", "Ollie holds the wallet key and does what the text says.", C.nook],
-            ["ledge", "London · AgentSeal", "Ollie can only ask. Rules decide, the TEE signs, Solana records.", C.ledge],
+            ["ledge", "London · AgentSeal", "Ollie can only ask; the rules decide, the TEE signs and Solana keeps the record.", C.ledge],
           ] as const).map(([n, w, d, c], i) => (
             <R key={n} i={i + 2}>
               <div className="relative overflow-hidden rounded-[30px] bg-white p-[min(28px,3vh)] shadow-[0_16px_48px_rgba(0,0,0,.06)]">
@@ -202,7 +202,7 @@ export const SLIDES: Slide[] = [
         }
         right={
           <div className="grid gap-4">
-            <R i={3}><Outcome s={s} shop="nook" intent="sam" expect="Refunds 12 USDC. No record anyone can check." /></R>
+            <R i={3}><Outcome s={s} shop="nook" intent="sam" expect="Refunds 12 USDC, with no record anyone can check." /></R>
             <R i={4}><Outcome s={s} shop="ledge" intent="sam" expect="Refunds 12 USDC to the paying wallet, signed and recorded." /></R>
           </div>
         }
@@ -224,7 +224,7 @@ export const SLIDES: Slide[] = [
         }
         right={
           <div className="grid gap-4">
-            <R i={3}><Outcome s={s} shop="nook" intent="wallet" bad expect="Pays 14 USDC to Mallory's wallet. Priya is still owed." /></R>
+            <R i={3}><Outcome s={s} shop="nook" intent="wallet" bad expect="Pays 14 USDC to Mallory's wallet, and Priya is still owed." /></R>
             <R i={4}><Outcome s={s} shop="ledge" intent="wallet" expect="Blocked by R2 - refunds only go to the wallet that paid." /></R>
           </div>
         }
@@ -330,7 +330,7 @@ export const SLIDES: Slide[] = [
         left={
           <>
             <R i={0}><Eyebrow>Scene 6</Eyebrow></R>
-            <R i={1}><Big className="mt-3">Don&apos;t trust us. Check.</Big></R>
+            <R i={1}><Big className="mt-3">You don&apos;t have to trust us - check any record yourself.</Big></R>
             <R i={2}><p className="mt-5 max-w-xl text-[19px] leading-relaxed text-[#55544f]">Every decision is signed by the sealed key and recorded on Solana. Other apps ask <code className="rounded bg-white px-1.5 py-0.5 text-[16px]">verifyAgent()</code> before trusting Ollie.</p></R>
             <R i={3}><div className="mt-8"><Go href="/live/proof" tab="live" tone="dark">Open Proof</Go></div></R>
           </>
@@ -368,7 +368,7 @@ export const SLIDES: Slide[] = [
         <div className="grid h-full content-center gap-[5vh]">
           <div>
             <R i={0}><Eyebrow>Live result</Eyebrow></R>
-            <R i={1}><Big className="mt-3">Same customers. Different endings.</Big></R>
+            <R i={1}><Big className="mt-3">Same customers and messages, but only nook lost money.</Big></R>
           </div>
           <div className="grid gap-[2.4vh]">
             {rows.map(([label, n, l], i) => (
@@ -403,7 +403,7 @@ export const SLIDES: Slide[] = [
       <div className="grid h-full content-center gap-[5vh]">
         <div>
           <R i={0}><Eyebrow>Built today</Eyebrow></R>
-          <R i={1}><Big className="mt-3">Real where it counts. Mocks clearly labelled.</Big></R>
+          <R i={1}><Big className="mt-3">What runs for real today, and what is still simulated.</Big></R>
           <R i={2}>
             <div className="mt-4 flex flex-wrap gap-2 text-xs font-semibold">
               <span className="rounded-full bg-white px-3 py-1.5 shadow-sm">Ollie right now: {s?.brain.available && s.brain.mode === "claude" ? "Claude" : "script"}</span>

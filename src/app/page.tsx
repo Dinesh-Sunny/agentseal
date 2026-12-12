@@ -2,11 +2,11 @@ import Link from "next/link";
 
 // Front door: one place to reach every part of the demo.
 const PARTS = [
-  { href: "/story", title: "Story deck", body: "The 5-minute pitch. Each scene runs live.", tag: "Start here", color: "#1a1a1a" },
-  { href: "/shop/nook", title: "nook", body: "A shop with a plain AI agent. Bristol.", tag: "Unprotected", color: "#d9531e" },
-  { href: "/shop/ledge", title: "ledge", body: "The same shop with AgentSeal in front. London.", tag: "AgentSeal", color: "#2f5d50" },
+  { href: "/story", title: "Story deck", body: "The 5-minute pitch, with every scene running live.", tag: "Start here", color: "#1a1a1a" },
+  { href: "/shop/nook", title: "nook", body: "A Bristol shop whose AI agent has no protection.", tag: "Unprotected", color: "#d9531e" },
+  { href: "/shop/ledge", title: "ledge", body: "The same shop in London, with AgentSeal in front of the agent.", tag: "AgentSeal", color: "#2f5d50" },
   { href: "/live", title: "Live dashboard", body: "Maya's view: every chat, rule, approval and proof.", tag: "Owner", color: "#1f8a63" },
-  { href: "/live/proof", title: "Proof", body: "Verify any record. Solana devnet and the AMD SEV-SNP signer.", tag: "Anyone can check", color: "#257de0" },
+  { href: "/live/proof", title: "Proof", body: "Verify any record on Solana devnet and see the AMD SEV-SNP signer.", tag: "Anyone can check", color: "#257de0" },
 ];
 
 export default function Home() {
