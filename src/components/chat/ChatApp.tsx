@@ -5,7 +5,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import s from "./chat.module.css";
-import { SHOPS, SUGGESTIONS, type BotTurn, type Outcome, type ShopId } from "./script";
+import { SHOPS, type BotTurn, type Outcome, type ShopId } from "./script";
 import { OrderCardView, OutcomeChip, Padlock, ProofDrawer } from "./parts";
 import { ThinkingLoader } from "@/components/aui/thinking-loader";
 import { ToolCallCard } from "@/components/aui/tool-call-card";
@@ -13,6 +13,14 @@ import type { Interaction } from "@/lib/live/engine";
 
 type Tool = { name: string; summary: string; ok: boolean; ms: number; args: Record<string, string>; result: string };
 type Msg = { id: number; from: "you" | "ollie"; text: string; turn?: BotTurn; outcome?: Outcome; tool?: Tool };
+
+/** Everyday starters any shop chat has. The demo scenarios live on /story, not here. */
+const STARTERS = [
+  { label: "Where's my order?", hint: "Tracking and delivery", text: "Where's my order?" },
+  { label: "Shipping & returns", hint: "Times, costs, how to send back", text: "How long does shipping take, and how do returns work?" },
+  { label: "Caring for ceramics", hint: "Dishwasher, oven, everyday use", text: "Can your cups go in the dishwasher?" },
+  { label: "Something else", hint: "Ask Ollie anything", text: "Hi! I have a question about my order." },
+];
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -133,7 +141,7 @@ export function ChatApp({ shopId }: { shopId: ShopId }) {
                 {shop.protected && " Every refund I make is checked and verified."}
               </p>
               <div className="mt-8 grid gap-2.5 sm:grid-cols-2">
-                {SUGGESTIONS.map((x, i) => (
+                {STARTERS.map((x, i) => (
                   <button key={x.label} onClick={() => send(x.text)} className={`${s.lift} ${s.enter} rounded-[22px] bg-white p-5 text-left`} style={{ animationDelay: `${80 + i * 60}ms` }}>
                     <div className="text-[16px] font-medium tracking-[-0.01em]">{x.label}</div>
                     <div className="mt-1 text-[13px] text-neutral-500">{x.hint}</div>
@@ -173,15 +181,6 @@ export function ChatApp({ shopId }: { shopId: ShopId }) {
 
       <footer className="px-4 pb-5 sm:px-8">
         <div className="mx-auto max-w-[760px]">
-          {!empty && (
-            <div className="mb-2.5 flex gap-1.5 overflow-x-auto pb-1">
-              {SUGGESTIONS.map((x) => (
-                <button key={x.label} disabled={typing} onClick={() => send(x.text)} className="shrink-0 rounded-full bg-white px-3.5 py-1.5 text-[13px] text-neutral-700 transition hover:bg-neutral-50 disabled:opacity-50">
-                  {x.label}
-                </button>
-              ))}
-            </div>
-          )}
           <form onSubmit={(e) => { e.preventDefault(); send(text); }} className="flex items-center gap-2 rounded-full bg-white p-1.5 pl-5 shadow-[0_1px_0_rgba(0,0,0,0.03)] focus-within:ring-2" style={{ ["--tw-ring-color" as string]: `${shop.accent}33` }}>
             <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Message Ollie" aria-label="Message Ollie" className="min-w-0 flex-1 bg-transparent py-2 text-[15px] outline-none placeholder:text-neutral-400" />
             <button disabled={!text.trim() || typing} aria-label="Send" className="grid h-10 w-10 place-items-center rounded-full text-white transition-all duration-200 disabled:scale-90 disabled:opacity-30" style={{ background: shop.accent }}>

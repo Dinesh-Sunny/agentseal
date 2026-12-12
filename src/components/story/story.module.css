@@ -1,0 +1,25 @@
+/* Story deck motion. Everything sits behind prefers-reduced-motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .inNext { animation: inNext 620ms cubic-bezier(.2,.8,.2,1) both; }
+  .inPrev { animation: inPrev 620ms cubic-bezier(.2,.8,.2,1) both; }
+  .reveal { animation: rise 700ms cubic-bezier(.2,.8,.2,1) both; animation-delay: calc(var(--i, 0) * 90ms + 120ms); }
+  .float { animation: float 5s ease-in-out infinite; }
+  .pulse { animation: pulse 1.6s ease-in-out infinite; }
+  .dash { stroke-dasharray: 6 8; animation: dash 1.2s linear infinite; }
+  .travel { offset-rotate: 0deg; animation: travel 3.2s cubic-bezier(.6,0,.4,1) infinite; }
+  .stage { animation: stage 3.2s linear infinite; animation-delay: calc(var(--i, 0) * 0.64s); }
+  .shake { animation: shake 600ms cubic-bezier(.36,.07,.19,.97) both; }
+  .pop { animation: pop 480ms cubic-bezier(.2,1.4,.4,1) both; }
+  .grow { transform-origin: left; animation: grow 900ms cubic-bezier(.2,.8,.2,1) both; animation-delay: calc(var(--i, 0) * 120ms + 300ms); }
+}
+@keyframes inNext { from { opacity: 0; transform: translateX(60px) scale(.985); filter: blur(6px); } to { opacity: 1; transform: none; filter: none; } }
+@keyframes inPrev { from { opacity: 0; transform: translateX(-60px) scale(.985); filter: blur(6px); } to { opacity: 1; transform: none; filter: none; } }
+@keyframes rise { from { opacity: 0; transform: translateY(18px); filter: blur(4px); } to { opacity: 1; transform: none; filter: none; } }
+@keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+@keyframes pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(31,138,99,.35); } 50% { box-shadow: 0 0 0 10px rgba(31,138,99,0); } }
+@keyframes dash { to { stroke-dashoffset: -28; } }
+@keyframes travel { 0% { left: 0%; opacity: 0; } 8% { opacity: 1; } 92% { opacity: 1; } 100% { left: 100%; opacity: 0; } }
+@keyframes stage { 0%, 18% { background: #1a1a1a; color: #fff; transform: translateY(-4px); } 22%, 100% { background: #fff; color: #1a1a1a; transform: none; } }
+@keyframes shake { 10%, 90% { transform: translateX(-1px); } 20%, 80% { transform: translateX(2px); } 30%, 50%, 70% { transform: translateX(-4px); } 40%, 60% { transform: translateX(4px); } }
+@keyframes pop { from { opacity: 0; transform: scale(.85); } to { opacity: 1; transform: none; } }
+@keyframes grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }

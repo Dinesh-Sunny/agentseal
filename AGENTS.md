@@ -23,10 +23,11 @@ Hackathon: ComputeWorks Track 3 (Verifiable AI Agents), 12 Dec 2026. Spec + rule
 | `src/app/api/agent/route.ts` | live API | POST send/summary/status/approve/reset |
 | `src/app/live/*` | owner dashboard, 6 pages | Overview, Inbox (`?f=&rule=`), Run `/live/run/[id]`, Approvals, Policy, Proof (`?id=rec-x`). One poll in `LiveProvider` |
 | `src/components/live/` | dashboard parts | our builds of affectUI Pro patterns read from their docs: TraceWaterfall, GuardrailFunnel, ApprovalCard, BlockedOnYou, AgentLedger, AutonomyDial, ThreatModel. Palette: nook #d9531e, ledge #1f8a63 (validated) |
+| `src/app/story` + `src/components/story/` | presenter deck | 13 slides; scenario slides hold the lines to paste + live results. Keys: arrows, G grid, N notes, F full screen. Scenario texts = `SUGGESTIONS` in chat/script.ts |
 | `src/components/aui/` | vendored affectUI free (MIT) | unmodified copies, eslint-ignored. Do not edit - wrap instead |
 
 ## Run
-Demo screens: `/shop/nook`, `/shop/ledge` (chat), `/live` (dashboard, open on a second screen). Old 3-panel demo stays at `/`.
+Demo screens: `/story` (presenter deck, drives everything), `/shop/nook`, `/shop/ledge` (chat), `/live` (dashboard, open on a second screen). Old 3-panel demo stays at `/`.
 `npm run dev` -> http://localhost:3000. Toggle "Plain agent" / "With SealedAgent", click moments 1-6 in order.
 
 ## Rules (short form - full list in the Rules tab)

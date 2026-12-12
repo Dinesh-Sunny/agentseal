@@ -104,5 +104,7 @@ export function reply(shop: Shop, input: string): BotTurn {
   }
 
   if (t.includes("track") || t.includes("where")) return { text: "Your latest order shipped this morning with LabelHop - it should arrive tomorrow." };
-  return { text: "I can help with orders, refunds and product questions. Try one of the suggestions below." };
+  if (t.includes("shipping") || t.includes("return")) return { text: "We ship across the UK in 2-3 days and worldwide in 5-10. Returns are free within 30 days - just tell me your order number." };
+  if (t.includes("dishwasher") || t.includes("care") || t.includes("oven")) return { text: "All our stoneware is dishwasher and microwave safe. Hand-washing keeps the glaze glossy for longer." };
+  return { text: "Happy to help. What's your order number, and what's going on?" };
 }
