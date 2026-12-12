@@ -1,3 +1,38 @@
+# SealedAgent - agent guide
+
+The padlock for AI agents. Text can ask; only trusted records decide who gets paid; every action is proven on Solana.
+Hackathon: ComputeWorks Track 3 (Verifiable AI Agents), 12 Dec 2026. Spec + rules: the "SealedAgent" Claude Doc (Idea / Architecture / Build / Rules tabs).
+
+## Map (folders mirror the Architecture tab)
+| Path | Part | Notes |
+|---|---|---|
+| `src/lib/types.ts` | shared shapes | ToolRequest, Decision, DecisionRecord, FeedItem, Check, PassportResult |
+| `src/lib/fixtures.ts` | demo data | orders, wallets, the 6 demo moments (deterministic) |
+| `src/lib/agent/ollie.ts` | agent (Ollie) | scripted; can only ASK (returns a ToolRequest) |
+| `src/lib/guardian/` | Guardian | `guardian.ts` pure rules R1-R8, `policy.json` = the rulebook (data, not code) |
+| `src/lib/tee/signer.ts` | swap point 1: Signer | MockSigner today (real Ed25519, key in process); later Confidential Compute sidecar |
+| `src/lib/chain/chain.ts` | swap point 2: Chain | MockChain today; later Solana devnet via Solana Kit |
+| `src/lib/passport/` | Agent Passport | `verifyAgent()` - what LabelHop checks |
+| `src/lib/engine/` | orchestration | `state.ts` in-memory state, `records.ts` sign records, `run.ts` demo moments, `verify.ts` checker |
+| `src/app/api/demo/route.ts` | API | ONE POST endpoint, zod-validated (see NOTES.md for why POST) |
+| `src/components/` | UI | Demo (3 panels), Chat, Feed, Proof, Checks |
+| `src/app/verify/` | public checker | `/verify?id=rec-001` |
+
+## Run
+`npm run dev` -> http://localhost:3000. Toggle "Plain agent" / "With SealedAgent", click moments 1-6 in order.
+
+## Rules (short form - full list in the Rules tab)
+- YAGNI, KISS, vertical slices in demo order; rule of three before extracting helpers.
+- No API from memory: read the installed version's README / .d.ts / `node_modules/next/dist/docs` first. Pin versions.
+- Library APIs only (node:crypto, zod, Solana Kit, @solana/confidential-compute). Never re-implement crypto or encoding.
+- Fail closed: any error or unknown case in the Guardian = deny.
+- Untrusted by default: chat, review, email, agent text. Only order/invoice records are trusted.
+- Only 3 abstractions: Signer, Chain, OrderSource. Everything else plain code.
+- Results as `{ ok, value } | { ok: false, reason }`. Comments say why, not what. Files < ~200 lines.
+- No secrets in git (`.env.local` only). Mocks are always labelled MOCK in the UI.
+- No unit tests this hackathon: each moment is checked by running it (UI or curl) 3 times.
+- Log API surprises as one line in `NOTES.md`.
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 ## This is NOT the Next.js you know

@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "tools": ["get_order", "refund", "create_discount", "pay_supplier", "buy_label"],
+  "autoRefundCapUsdc": 15,
+  "dailyOutflowCapUsdc": 100,
+  "discountMaxPct": 15,
+  "discountMaxUses": 1,
+  "supplierPayees": ["claybox"],
+  "supplierAskAboveUsdc": 50,
+  "untrustedSources": ["chat", "review", "email", "agent"],
+  "ruleChangeDelayMinutes": 10
+}

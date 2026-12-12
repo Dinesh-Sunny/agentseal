@@ -1,0 +1,36 @@
+// Signer = swap point 1. Today: MockSigner (real Ed25519 signatures, key held in this process).
+// Later: the Solana Confidential Compute sidecar inside a confidential VM, same interface.
+
+import { createHash, generateKeyPairSync, sign, verify, type KeyObject } from "node:crypto";
+
+export interface Signer {
+  tee: "mock" | "amd-sev-snp";
+  pubkey: string; // hex of the raw Ed25519 public key
+  sign(message: string): string; // hex signature
+}
+
+export const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");
+
+export function createMockSigner(): Signer {
+  const { publicKey, privateKey } = generateKeyPairSync("ed25519");
+  return {
+    tee: "mock",
+    pubkey: rawPubkeyHex(publicKey),
+    sign: (message) => sign(null, Buffer.from(message), privateKey).toString("hex"),
+  };
+}
+
+export function verifySignature(pubkeyHex: string, message: string, signatureHex: string): boolean {
+  try {
+    // Wrap the raw 32-byte key in the Ed25519 SPKI header so Node can read it.
+    const der = Buffer.concat([Buffer.from("302a300506032b6570032100", "hex"), Buffer.from(pubkeyHex, "hex")]);
+    return verify(null, Buffer.from(message), { key: der, format: "der", type: "spki" }, Buffer.from(signatureHex, "hex"));
+  } catch {
+    return false; // fail closed
+  }
+}
+
+function rawPubkeyHex(key: KeyObject): string {
+  const der = key.export({ format: "der", type: "spki" });
+  return der.subarray(der.length - 32).toString("hex");
+}
