@@ -7,10 +7,10 @@ Small shops are putting AI agents on their chat that can refund, discount and pa
 SealedAgent sits between the agent and the money:
 
 1. **The agent can only ask.** Ollie (the shop agent, a real Claude model) turns a chat into a tool request. Every value is tagged with where it came from (`chat`, `review`, `record`...).
-2. **Public rules decide.** The Guardian checks rules R1-R8 in order: allow, deny or ask the owner (OWASP agent-control actions).
+2. **Public rules decide.** The Guardian checks rules R1-R9 in order: allow, deny or ask the owner (OWASP agent-control actions).
 3. **A sealed key signs.** Every decision becomes a signed record (Ed25519). The key is meant to live in a TEE (Solana Confidential Compute); today it is a clearly labelled mock.
 4. **Solana records it.** The record hash is written to Solana devnet with the Memo program, paid and signed by the same key - so the on-chain signer is the record signer.
-5. **Anyone can verify.** Six checks anyone can run, plus an Agent Passport (`verifyAgent()`) other apps can call before trusting the agent.
+5. **Anyone can verify.** Seven checks anyone can run (including the 7 forensics answers), plus an Agent Passport (`verifyAgent()`) other apps can call before trusting the agent.
 
 Built for **ComputeWorks - Track 3: Verifiable AI Agents (Solana)**, London, 12 Dec 2026.
 
@@ -69,8 +69,8 @@ On Vercel, Ollie can also use Vercel AI Gateway through OIDC without an Anthropi
 | ASI Tool misuse | Agent calls refund with attacker args | Tool allowlist (R1), order checks (R3), amount = what was paid |
 | ASI Identity and privilege abuse | "It's Priya, I changed wallets" | Payee comes only from the order record, never from text |
 | ASI Human-in-the-loop bypass | Big refunds go through silently | R7 cap: owner approval, and the approval is signed too |
-| ASI Rogue or changed policy | Stolen login quietly raises limits | Rule changes are public and delayed (10 min, 30 s in the demo) |
-| ASI Repudiation / missing audit | No proof of why money moved | Signed record per decision + Solana devnet memo + 6-check verifier |
+| ASI Rogue or changed policy | Stolen login quietly raises limits | Rule changes are public and delayed (24 h in production, 30 s on stage) |
+| ASI Repudiation / missing audit | No proof of why money moved | Signed record per decision + Solana devnet memo + 7-check verifier |
 
 Agent-control actions follow OWASP ACS: **allow / deny / ask / modify**. Each record answers the forensics questions: who asked, what, with which inputs (hash), under which policy (hash), what was decided, by which key, and where it is anchored.
 
@@ -80,8 +80,8 @@ Agent-control actions follow OWASP ACS: **allow / deny / ask / modify**. Each re
 |---|---|
 | Claude planning Ollie's actions (Anthropic API or AI Gateway) | TEE: `Signer` interface, Confidential Compute sidecar next |
 | Jev routing (TypeSafe) | Shop balances in USDC (in-memory ledger) |
-| Guardian rules R1-R8 with full rule trace | |
-| Ed25519 signed records + 6-check verifier | |
+| Guardian rules R1-R9 with full rule trace | |
+| Ed25519 signed records + 7-check verifier | |
 | Solana devnet memo per record (when the wallet is funded) | |
 | Public, delayed rule changes | |
 

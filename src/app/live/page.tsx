@@ -49,7 +49,7 @@ export default function Overview() {
         </Card>
       </section>
 
-      <Card title="Guardian funnel" hint="ledge - every money request passes R1 to R8 in order. Hover a stage, click a catch to open its run." right={<Link href="/live/policy" className="text-xs font-medium text-[#6b6a64] hover:text-black">Rules →</Link>}>
+      <Card title="Guardian funnel" hint="ledge - every money request passes the rules in order. Hover a stage, click a catch to open its run." right={<Link href="/live/policy" className="text-xs font-medium text-[#6b6a64] hover:text-black">Rules →</Link>}>
         <GuardrailFunnel interactions={s.interactions} />
       </Card>
 

@@ -14,7 +14,7 @@ const NODES: Node[] = [
   { id: "reviews", label: "Reviews / email", sub: "anyone can write", x: 70, y: 200, boundary: "untrusted" },
   { id: "ollie", label: "Ollie (model)", sub: "can only ASK", x: 300, y: 135, boundary: "app" },
   { id: "orders", label: "Order records", sub: "trusted source", x: 300, y: 260, boundary: "app" },
-  { id: "guardian", label: "Guardian rules", sub: "R1 - R8", x: 530, y: 90, boundary: "tee" },
+  { id: "guardian", label: "Guardian rules", sub: "R1 - R9", x: 530, y: 90, boundary: "tee" },
   { id: "key", label: "Wallet key", sub: "sealed, never leaves", x: 530, y: 210, boundary: "tee" },
   { id: "solana", label: "Solana", sub: "record + payment", x: 760, y: 150, boundary: "public" },
 ];

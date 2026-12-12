@@ -16,22 +16,22 @@ const STAGES = [
   { id: "R2", label: "Refund goes to payer", rule: "R2 refund destination" },
   { id: "R4", label: "Store set the terms", rule: "R4 instruction source" },
   { id: "R5", label: "Within discount limits", rule: "R5 discount limits" },
-  { id: "R7", label: "Under auto cap", rule: "R7 auto-refund cap" },
+  { id: "R6", label: "Known supplier", rule: "R6 supplier payout" },
+  { id: "R7", label: "Under the owner cap", rule: "R7 auto-refund cap" },
   { id: "R8", label: "Under daily cap", rule: "R8 daily cap" },
   { id: "out", label: "Paid automatically", rule: "" },
 ];
 
 export function GuardrailFunnel({ interactions }: { interactions: Interaction[] }) {
   const reqs = interactions.filter((x) => x.shop === "ledge" && x.steps.some((s) => s.rules));
-  const failedAt = (it: Interaction) => it.steps.find((s) => s.rules)?.rules?.find((r) => !r.ok)?.rule;
-  const rows = STAGES.map((st, i) => {
+  const traceOf = (it: Interaction) => it.steps.find((s) => s.rules)?.rules ?? [];
+  const id = (rule: string) => rule.split(" ")[0];
+  // Each stage counts only the requests whose rule trace actually reached that rule.
+  const rows = STAGES.map((st) => {
     if (st.id === "in") return { ...st, passed: reqs.length, blocked: [] as Interaction[] };
-    const reached = reqs.filter((it) => {
-      const f = failedAt(it);
-      const idx = f ? STAGES.findIndex((x) => x.rule === f) : 99;
-      return idx >= i;
-    });
-    const blocked = reached.filter((it) => failedAt(it) === st.rule);
+    if (st.id === "out") return { ...st, passed: reqs.filter((it) => it.result === "refunded" || it.result === "code").length, blocked: [] as Interaction[] };
+    const reached = reqs.filter((it) => traceOf(it).some((r) => id(r.rule) === st.id));
+    const blocked = reached.filter((it) => traceOf(it).some((r) => id(r.rule) === st.id && !r.ok));
     return { ...st, passed: reached.length - blocked.length, blocked };
   }).filter((r) => r.id === "in" || r.id === "out" || r.passed + r.blocked.length > 0);
   const max = Math.max(1, reqs.length);

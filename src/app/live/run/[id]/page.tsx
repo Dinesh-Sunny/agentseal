@@ -47,7 +47,7 @@ export default function Run() {
                 summary={tool?.detail.split("-").slice(1).join("-").trim()}
                 status={decision?.status === "fail" && it.shop === "ledge" ? "error" : "success"}
                 duration={tool ? tool.end - tool.start : undefined}
-                args={Object.fromEntries((tool?.rows ?? []).map((r) => [r.k, `${r.v} (${r.tag})`]))}
+                args={Object.fromEntries((tool?.rows ?? []).filter((r) => r.tag).map((r) => [r.k, `${r.v} (${r.tag})`]))}
                 result={{ decision: decision?.label, reason: decision?.detail }}
                 error={decision?.status === "fail" && it.shop === "ledge" ? decision.detail : undefined}
                 defaultOpen

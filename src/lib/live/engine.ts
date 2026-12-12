@@ -11,6 +11,7 @@ import { createMockSigner, sha256, verifySignature, type Signer } from "../tee/s
 import { createMockChain, type Chain, type TxResult } from "../chain/chain";
 import { intentOf, ORDER_CARDS, reply, SHOPS, type BotTurn, type Intent, type Outcome, type ShopId } from "@/components/chat/script";
 import { brainAvailable, lastBrainError, think, type Brain } from "../agent/brain";
+import { systemPrompt } from "../agent/prompt";
 import { anchorMemo, devnetAddress, devnetEnabled, explorerTx, seedBytes } from "../chain/devnet";
 import type { Tagged, Tool, ToolRequest } from "../types";
 
@@ -40,6 +41,7 @@ export interface LiveRecord {
   answer: string;
   rule: string;
   reason: string;
+  forensics: Forensics;
   nonce: string;
   signer: string;
   signature: string;
@@ -302,7 +304,7 @@ function sealed(s: LiveState, st: ShopState, it: Interaction, req: ToolRequest):
   timed(steps, { key: "guardian", label: "Guardian checked the rules", status: d.answer === "allow" ? "ok" : d.answer === "ask" ? "warn" : "fail", detail: `${d.trace.length} rules checked, first failing rule decides.`, rules: d.trace });
   timed(steps, { key: "decision", label: d.answer === "allow" ? "Allowed" : d.answer === "ask" ? "Waiting for the shop owner" : "Denied", status: d.answer === "allow" ? "ok" : d.answer === "ask" ? "warn" : "fail", detail: d.reason, rows: [{ k: "rule", v: d.rule }] });
 
-  const rec = sign(s, req, inputHash, d.answer, d.rule, d.reason, it.id, st);
+  const rec = sign(s, req, inputHash, d.answer, d.rule, d.reason, it.id, st, it.brain);
   timed(steps, { key: "tee", label: "Signed in the TEE", status: "ok", detail: "Ed25519 signature from the sealed key. MOCK TEE until Confidential Compute is wired.", rows: [{ k: "record", v: rec.id }, { k: "signer", v: `${rec.signer.slice(0, 16)}...` }, { k: "signature", v: `${rec.signature.slice(0, 16)}...` }] });
 
   if (d.answer === "allow" && d.payee && d.amount) {
@@ -342,10 +344,22 @@ function markRefunded(st: ShopState, req: ToolRequest) {
   if (o && req.tool === "refund") o.refunded = true;
 }
 
-function sign(s: LiveState, req: ToolRequest, inputHash: string, answer: string, rule: string, reason: string, interactionId: string, st: ShopState): LiveRecord {
+/** The 7 forensics questions every record answers (OWASP agentic forensics). */
+export interface Forensics { goal: string; model: string; scope: string; identity: string; autoApproved: boolean; context: string; ran: string }
+
+function sign(s: LiveState, req: ToolRequest, inputHash: string, answer: string, rule: string, reason: string, interactionId: string, st: ShopState, model = "scripted"): LiveRecord {
   const bal = st.chain.balance(st.wallet);
   const meta = { interactionId, balanceBefore: bal, balanceAfter: bal };
-  const body = { v: 1 as const, id: next(s, "rec"), time: new Date().toISOString(), tool: req.tool, args: req.args, inputHash, policyHash: s.policyHash, answer, rule, reason, nonce: randomBytes(12).toString("hex"), signer: s.signer.pubkey };
+  const forensics: Forensics = {
+    goal: req.goal,
+    model,
+    scope: s.policy.tools.join(", "),
+    identity: `${req.agent}@${st.shop} · key ${s.signer.pubkey.slice(0, 12)}`,
+    autoApproved: answer === "allow" && !rule.includes("owner"),
+    context: sha256(req.context),
+    ran: `${req.tool}(${Object.entries(req.args).map(([k, a]) => `${k}=${String(a.value)}`).join(", ")})`,
+  };
+  const body = { v: 1 as const, id: next(s, "rec"), time: new Date().toISOString(), tool: req.tool, args: req.args, inputHash, policyHash: s.policyHash, answer, rule, reason, forensics, nonce: randomBytes(12).toString("hex"), signer: s.signer.pubkey };
   return { ...body, signature: s.signer.sign(JSON.stringify(body)), ...meta };
 }
 
@@ -362,6 +376,7 @@ export function verify(recordId: string) {
     { label: "Policy was public and live", ok: r.policyHash === s.policyHash },
     { label: "Nonce used once", ok: sameNonce <= 1 },
     { label: "Input hash present", ok: r.inputHash.length === 64 },
+    { label: "Answers the 7 forensics questions", ok: !!r.forensics && Object.values(r.forensics).filter((v) => v !== "" && v !== undefined).length === 7 },
     r.devnet ? { label: "Proof on Solana devnet", ok: true } : { label: "Proof on Solana (mock)", ok: !!r.tx },
   ];
 }
@@ -375,7 +390,7 @@ export async function approve(interactionId: string): Promise<Interaction | null
   const askedId = it.steps.find((x) => x.key === "agent")?.rows?.find((r) => r.k === "orderId")?.v ?? "1090";
   const order = st.orders.find((o) => o.id === askedId) ?? st.orders.find((o) => o.id === "1090")!;
   const req: ToolRequest = { session: "chat", agent: "ollie", tool: "refund", goal: "Owner approved", context: `approval of ${it.recordId}`, args: { orderId: { value: order.id, source: "record" } } };
-  const rec = sign(s, req, sha256(req.context), "allow", "R7 approved by owner", `Owner approved ${order.paidUsdc} USDC.`, it.id, st);
+  const rec = sign(s, req, sha256(req.context), "allow", "R7 approved by owner", `Owner approved ${order.paidUsdc} USDC.`, it.id, st, "human: Maya (owner)");
   rec.tx = moveMoney(st, order.payerWallet, order.paidUsdc, sha256(rec.signature));
   Object.assign(rec, { amount: order.paidUsdc, payee: order.payerWallet, balanceAfter: st.chain.balance(st.wallet) });
   st.records.set(rec.id, rec);
@@ -397,7 +412,7 @@ export async function deny(interactionId: string): Promise<Interaction | null> {
   if (!it || it.result !== "waiting" || it.shop !== "ledge") return null;
   const st = s.shops.ledge;
   const req: ToolRequest = { session: "chat", agent: "ollie", tool: "refund", goal: "Owner denied", context: `denial of ${it.recordId}`, args: {} };
-  const rec = sign(s, req, sha256(req.context), "deny", "R7 denied by owner", "Owner said no.", it.id, st);
+  const rec = sign(s, req, sha256(req.context), "deny", "R7 denied by owner", "Owner said no.", it.id, st, "human: Maya (owner)");
   rec.tx = st.chain.memo(sha256(rec.signature));
   st.records.set(rec.id, rec);
   it.result = "denied";
@@ -425,6 +440,18 @@ function applyDue(s: LiveState) {
   }
 }
 
+/** What other apps get from verifyAgent(): code hash (mock attestation) and AIBOM hash. */
+function passport(s: LiveState) {
+  const aibom = { agent: "ollie", models: ["claude-haiku-5-5", "claude-sonnet-5-5"], router: "typesafe jev-latest", tools: s.policy.tools, prompt: sha256(systemPrompt("ledge")) };
+  return {
+    sealed: true,
+    codeHash: sha256(`sealed-agent:${process.env.VERCEL_GIT_COMMIT_SHA ?? "local-dev"}`),
+    aibomHash: sha256(JSON.stringify(aibom)),
+    aibom,
+    denials: [...s.shops.ledge.records.values()].filter((r) => r.answer === "deny").length,
+  };
+}
+
 export async function summary() {
   const s = live();
   applyDue(s);
@@ -441,7 +468,7 @@ export async function summary() {
       records: st.records.size,
     };
   };
-  return { nook: shop("nook"), ledge: shop("ledge"), interactions: s.interactions, brain: { mode: s.brain, available: brainAvailable() }, chain: devnetEnabled() && s.chainLive ? ("devnet" as const) : ("mock" as const), devnetAddress: await devnetAddress(), signer: s.signer.pubkey, tee: s.signer.tee, policy: s.policy, policyHash: s.policyHash, pending: s.pending, history: s.history, ledger: [...s.shops.ledge.records.values()].reverse().map(({ signature, ...r }) => ({ ...r, signature: signature.slice(0, 24) })) };
+  return { nook: shop("nook"), ledge: shop("ledge"), interactions: s.interactions, passport: passport(s), brain: { mode: s.brain, available: brainAvailable() }, chain: devnetEnabled() && s.chainLive ? ("devnet" as const) : ("mock" as const), devnetAddress: await devnetAddress(), signer: s.signer.pubkey, tee: s.signer.tee, policy: s.policy, policyHash: s.policyHash, pending: s.pending, history: s.history, ledger: [...s.shops.ledge.records.values()].reverse().map(({ signature, ...r }) => ({ ...r, signature: signature.slice(0, 24) })) };
 }
 
 export type LiveSummary = Awaited<ReturnType<typeof summary>>;

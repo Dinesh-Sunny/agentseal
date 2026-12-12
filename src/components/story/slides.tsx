@@ -148,7 +148,7 @@ export const SLIDES: Slide[] = [
       const steps = [
         ["Text asks", "Chat, reviews, email - all untrusted"],
         ["Ollie requests", "Every value tagged with its source"],
-        ["Guardian decides", "Public rules R1 - R8: allow, deny, ask"],
+        ["Guardian decides", "Public rules R1 - R9: allow, deny, ask"],
         ["TEE signs", "Key sealed - never leaves"],
         ["Solana records", "Anyone can verify"],
       ];
@@ -288,7 +288,7 @@ export const SLIDES: Slide[] = [
     id: "scene-rules",
     chapter: "Demo",
     title: "Scene 5 - rules can't change quietly",
-    notes: "What if someone steals Maya's login and raises the limits? Rule changes are public and delayed - 10 minutes in real use, 30 seconds here. Anyone watching sees it coming. Propose Full auto on the Policy page and show the countdown.",
+    notes: "What if someone steals Maya's login and raises the limits? Rule changes are public and delayed - 24 hours in production, 30 seconds here. Anyone watching sees it coming. Propose Full auto on the Policy page and show the countdown.",
     body: (s) => (
       <Split
         left={
@@ -324,7 +324,7 @@ export const SLIDES: Slide[] = [
     id: "scene-proof",
     chapter: "Demo",
     title: "Scene 6 - anyone can verify",
-    notes: "Every decision on ledge - allowed, denied or approved - is a signed record on Solana. Open Proof and press Verify: six checks anyone can run. And other apps can call verifyAgent() before they trust Ollie - that's the Agent Passport.",
+    notes: "Every decision on ledge - allowed, denied or approved - is a signed record on Solana. Open Proof and press Verify: seven checks anyone can run, including the 7 forensics answers. And other apps can call verifyAgent() before they trust Ollie - that's the Agent Passport.",
     body: (s) => (
       <Split
         left={
@@ -337,7 +337,7 @@ export const SLIDES: Slide[] = [
         }
         right={
           <div className="grid gap-2">
-            {["Signature matches the sealed key", "Key on the attested-key record", "Policy was public and live", "Nonce used once", "Input hash present", "Proof on Solana"].map((c, i) => (
+            {["Signature matches the sealed key", "Key on the attested-key record", "Policy was public and live", "Nonce used once", "Input hash present", "Answers the 7 forensics questions", "Proof on Solana"].map((c, i) => (
               <R key={c} i={i + 2}>
                 <div className="flex items-center gap-3 rounded-2xl bg-white px-4 py-3 shadow-sm">
                   <span className="grid size-6 place-items-center rounded-full text-xs font-bold text-white" style={{ background: C.good }}>✓</span>
@@ -345,7 +345,7 @@ export const SLIDES: Slide[] = [
                 </div>
               </R>
             ))}
-            <R i={8}><div className="mt-2 text-right text-sm text-[#6b6a64]"><Count to={s?.ledge.records ?? 0} className="font-semibold text-[#1a1a1a]" /> signed records so far</div></R>
+            <R i={9}><div className="mt-2 text-right text-sm text-[#6b6a64]"><Count to={s?.ledge.records ?? 0} className="font-semibold text-[#1a1a1a]" /> signed records so far</div></R>
           </div>
         }
       />
@@ -413,7 +413,7 @@ export const SLIDES: Slide[] = [
         </div>
         <div className="grid gap-4 md:grid-cols-3">
           {[
-            ["Real now", C.good, ["Claude plans Ollie's actions (Haiku / Sonnet 5.5)", "Jev routes each message (TypeSafe)", "Guardian rules R1 - R8, rule trace", "Ed25519 signed records + 6-check verifier", "Solana devnet memo per record", "Public, delayed rule changes"]],
+            ["Real now", C.good, ["Claude plans Ollie's actions (Haiku / Sonnet 5.5)", "Jev routes each message (TypeSafe)", "Guardian rules R1 - R9, rule trace", "Ed25519 signed records + 7-check verifier", "Solana devnet memo per record", "Public, delayed rule changes"]],
             ["Mocked, swappable", "#b45309", ["TEE signer (Signer interface)", "USDC balances (in-memory ledger)"]],
             ["Next", "#257de0", ["Solana Confidential Compute TEE", "Real devnet USDC refunds", "verifyAgent() SDK for other apps", "OWASP FinBot attack suite in CI"]],
           ].map(([h, c, items], i) => (
@@ -443,7 +443,9 @@ export const SLIDES: Slide[] = [
           <R i={2}>
             <pre className="mx-auto mt-[5vh] max-w-lg rounded-[22px] bg-[#1a1a1a] p-5 text-left font-mono text-[14px] leading-relaxed text-[#e8e7e2]">
 {`const ok = await verifyAgent("ollie@ledge");
-// { sealed: true, policy: "live", records: ${s?.ledge.records ?? 0} }`}
+// { sealed: true, policy: "${s?.policyHash.slice(0, 8) ?? ""}...",
+//   records: ${s?.ledge.records ?? 0}, denials: ${s?.passport.denials ?? 0},
+//   aibom: "${s?.passport.aibomHash.slice(0, 8) ?? ""}..." }`}
             </pre>
           </R>
           <R i={3}><div className="mt-8 flex justify-center gap-2"><Go href="/live" tab="live" tone="dark">Try the dashboard</Go><Go href="/shop/ledge" tab="ledge" tone="ledge">Visit ledge</Go></div></R>

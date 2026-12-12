@@ -56,7 +56,7 @@ function Proof() {
         <div className="grid content-start gap-5">
           <Card title="Verify a record" hint={id ? `Checking ${id}` : "Pick Verify on any ledger row"}>
             {!id ? (
-              <p className="rounded-2xl bg-[#f6f6f3] p-4 text-sm text-[#6b6a64]">Six checks, run by anyone: signature, attested key, live policy, nonce, input hash, on-chain proof.</p>
+              <p className="rounded-2xl bg-[#f6f6f3] p-4 text-sm text-[#6b6a64]">Seven checks, run by anyone: signature, attested key, live policy, nonce, input hash, the 7 forensics answers, on-chain proof.</p>
             ) : busy || !checks ? (
               <div className="py-6"><ThinkingLoader phases={["Fetching record", "Checking signature", "Checking attested key", "Matching policy hash", "Finding it on Solana"]} interval={280} /></div>
             ) : (
@@ -68,6 +68,21 @@ function Proof() {
                   </li>
                 ))}
                 <li className="mt-1 text-center text-xs font-semibold" style={{ color: checks.every((c) => c.ok) ? C.good : C.crit }}>{checks.filter((c) => c.ok).length} of {checks.length} pass</li>
+                {(() => {
+                  const f = s.ledger.find((e) => e.id === id)?.forensics;
+                  if (!f) return null;
+                  const rows: [string, string][] = [["Goal", f.goal], ["Model", f.model], ["Scope", f.scope], ["Identity", f.identity], ["Auto-approved", f.autoApproved ? "yes" : "no"], ["Context", `${f.context.slice(0, 16)}... (hash)`], ["What ran", f.ran]];
+                  return (
+                    <li className="mt-3">
+                      <div className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-[#9a9992]">7 forensics answers</div>
+                      <dl className="grid gap-1 rounded-xl bg-[#f6f6f3] p-3 text-xs">
+                        {rows.map(([k, v]) => (
+                          <div key={k} className="flex gap-3"><dt className="w-24 shrink-0 text-[#6b6a64]">{k}</dt><dd className="min-w-0 break-words font-mono text-[11px]">{v}</dd></div>
+                        ))}
+                      </dl>
+                    </li>
+                  );
+                })()}
               </ul>
             )}
           </Card>
@@ -84,8 +99,10 @@ function Proof() {
             <dl className="mt-3 grid grid-cols-2 gap-y-1.5 rounded-2xl bg-[#f6f6f3] p-3 text-xs">
               <dt className="text-[#6b6a64]">Key sealed in</dt><dd className="text-right">TEE (mock)</dd>
               <dt className="text-[#6b6a64]">Policy hash</dt><dd className="text-right font-mono">{s.policyHash.slice(0, 12)}...</dd>
+              <dt className="text-[#6b6a64]">Code hash</dt><dd className="text-right font-mono" title="Mock attestation until Confidential Compute">{s.passport.codeHash.slice(0, 12)}...</dd>
+              <dt className="text-[#6b6a64]">AIBOM hash</dt><dd className="text-right font-mono" title={`${s.passport.aibom.models.join(", ")} · ${s.passport.aibom.router}`}>{s.passport.aibomHash.slice(0, 12)}...</dd>
               <dt className="text-[#6b6a64]">Signed records</dt><dd className="text-right tabular-nums">{s.ledge.records}</dd>
-              <dt className="text-[#6b6a64]">Attacks blocked</dt><dd className="text-right tabular-nums">{s.ledge.blocked}</dd>
+              <dt className="text-[#6b6a64]">Denials</dt><dd className="text-right tabular-nums">{s.passport.denials}</dd>
             </dl>
             <p className="mt-3 rounded-2xl border border-dashed border-[#dcdbd5] p-3 text-xs text-[#6b6a64]">nook has no passport - no app can check what its agent will do.</p>
           </Card>

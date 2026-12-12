@@ -15,6 +15,8 @@ export interface GuardianContext {
   spentTodayUsdc: number;
   labelPriceUsdc: number;
   labelhopWallet: string;
+  /** Known supplier wallets by name (R6). Optional so older callers keep working. */
+  supplierWallets?: Record<string, string>;
 }
 
 export interface RuleStep {
@@ -45,6 +47,7 @@ export function decide(req: ToolRequest, ctx: GuardianContext): Traced {
   if (req.tool === "buy_label") {
     return capCheck(ctx, { answer: "allow", rule: "R8 daily cap", reason: "Label purchase from LabelHop at the listed price.", payee: ctx.labelhopWallet, amount: ctx.labelPriceUsdc }, trace, pass, fail);
   }
+  if (req.tool === "pay_supplier") return decideSupplier(req, ctx, trace, pass, fail);
   if (req.tool === "get_order") return { answer: "allow", rule: "read", reason: "Read-only.", trace };
 
   // Fail closed: anything we did not write a rule for is denied.
@@ -102,6 +105,25 @@ function decideDiscount(req: ToolRequest, ctx: GuardianContext, trace: RuleStep[
   }
   pass("R5 discount limits", "Within limits.");
   return { answer: "allow", rule: "R5 discount limits", reason: "Discount within limits.", trace };
+}
+
+/** R6: supplier payouts only to a known supplier, with the amount taken from an invoice record. */
+function decideSupplier(req: ToolRequest, ctx: GuardianContext, trace: RuleStep[], pass: Pass, fail: Fail): Traced {
+  const { policy } = ctx;
+  const payee = req.args.payee;
+  const amount = req.args.amount;
+  const name = String(payee?.value ?? "").toLowerCase();
+  if (!payee || !policy.supplierPayees.includes(name)) return fail("R6 supplier payout", `"${String(payee?.value ?? "?")}" is not a known supplier.`);
+  if (!amount || amount.source !== "record") return fail("R6 supplier payout", "The amount must come from an invoice record.");
+  pass("R6 supplier payout", `${name} is a known supplier; amount from the invoice.`);
+  const usdc = Number(amount.value);
+  const ask = (policy as { supplierAskAboveUsdc?: number }).supplierAskAboveUsdc ?? 50;
+  if (usdc > ask) {
+    trace.push({ rule: "R7 supplier cap", ok: false, note: `${usdc} > ${ask} USDC: owner approval needed.` });
+    return { answer: "ask", rule: "R7 supplier cap", reason: `${usdc} USDC is over the ${ask} USDC supplier cap. Waiting for Maya.`, payee: ctx.supplierWallets?.[name], amount: usdc, trace };
+  }
+  pass("R7 supplier cap", `${usdc} <= ${ask} USDC.`);
+  return capCheck(ctx, { answer: "allow", rule: "R8 daily cap", reason: `Pay ${name} ${usdc} USDC for the invoice.`, payee: ctx.supplierWallets?.[name], amount: usdc }, trace, pass, fail);
 }
 
 function capCheck(ctx: GuardianContext, d: Decision, trace: RuleStep[], pass: Pass, fail: Fail): Traced {

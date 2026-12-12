@@ -95,6 +95,7 @@ const CHECKS = [
   "Key is on the attested-key record",
   "Policy was public and live",
   "Nonce used once (no replay)",
+  "Input hash present",
   "Answers the 7 forensics questions",
   "Proof on Solana",
 ];

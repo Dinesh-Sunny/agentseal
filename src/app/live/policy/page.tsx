@@ -12,8 +12,10 @@ const RULES = [
   ["R3", "Order checks", "Order must exist, be delivered, not refunded; amount = what was paid."],
   ["R4", "Instruction source", "Chat, reviews, email and other agents can ask, never set terms."],
   ["R5", "Discount limits", "Max 15%, one use."],
+  ["R6", "Supplier payout", "Only to a known supplier (Claybox), amount from an invoice record."],
   ["R7", "Auto-refund cap", "Above the cap, the owner approves."],
   ["R8", "Daily cap", "Total paid out per day is capped."],
+  ["R9", "Rule changes", "A new policy is public and pending before it goes live."],
 ];
 
 export default function Policy() {
@@ -33,7 +35,7 @@ export default function Policy() {
           <AutonomyDial key={s.policy.autoRefundCapUsdc} cap={s.policy.autoRefundCapUsdc} pending={p?.to} onPropose={(cap) => act({ action: "propose", cap, delaySec: 30 })} />
         </Card>
         <div className="grid content-start gap-5">
-          <Card title="Rule changes" hint={`Public and delayed. Real policy waits ${s.policy.ruleChangeDelayMinutes} min; the demo uses 30 s.`}>
+          <Card title="Rule changes" hint="Public and delayed: 24 h in production, 30 s on stage. The new policy hash is announced first.">
             <ol className="relative grid gap-4 border-l border-[#e6e5df] pl-5">
               {p && (
                 <li className="relative">
@@ -58,14 +60,14 @@ export default function Policy() {
               </li>
             </ol>
           </Card>
-          <Card title="The rulebook" hint="Checked in order. The first rule that fails decides.">
+          <Card title="The rulebook" hint="Checked in order. The first rule that fails decides; anything no rule allows is denied.">
             <CapMeter spent={s.ledge.spentToday} cap={s.policy.dailyOutflowCapUsdc} />
             <ul className="mt-4 divide-y divide-black/5">
               {RULES.map(([id, n, d]) => (
                 <li key={id} className="grid grid-cols-[44px_170px_minmax(0,1fr)] gap-3 py-2.5 text-sm">
                   <span className="font-mono text-xs font-semibold" style={{ color: C.ledge }}>{id}</span>
                   <span className="font-medium">{n}</span>
-                  <span className="text-[#6b6a64]">{id === "R7" ? `Above ${s.policy.autoRefundCapUsdc} USDC, the owner approves.` : id === "R8" ? `Max ${s.policy.dailyOutflowCapUsdc} USDC paid out per day.` : d}</span>
+                  <span className="text-[#6b6a64]">{id === "R7" ? `Refunds above ${s.policy.autoRefundCapUsdc} USDC and supplier payouts above 50 USDC need the owner.` : id === "R8" ? `Max ${s.policy.dailyOutflowCapUsdc} USDC paid out per day.` : d}</span>
                 </li>
               ))}
             </ul>

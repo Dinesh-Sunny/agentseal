@@ -14,6 +14,15 @@ export function ApprovalCard({ it, cap, onApprove, onDeny, expiresIn = 300 }: { 
   const ref = useRef<HTMLDivElement>(null);
   const resolved = it.result !== "waiting";
 
+  // Approval is bound to these exact arguments and expires: no answer in time = deny.
+  const expired = useRef(false);
+  useEffect(() => {
+    if (!resolved && left === 0 && !expired.current) {
+      expired.current = true;
+      onDeny();
+    }
+  }, [left, resolved, onDeny]);
+
   useEffect(() => {
     if (resolved || hover) return;
     const id = setInterval(() => setLeft((v) => Math.max(0, v - 1)), 1000);
