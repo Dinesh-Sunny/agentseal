@@ -488,4 +488,96 @@ export const SLIDES: Slide[] = [
       </div>
     ),
   },
+  {
+    id: "solana-arch",
+    chapter: "Appendix",
+    title: "Under the hood: Solana",
+    notes: "For questions. The decision is signed in the TEE, we hash it, and one devnet transaction carries the memo with that hash and, for refunds, the payment - all or nothing. The key registry and pending rule changes are memos too. Everything links to Solana Explorer.",
+    body: (s) => {
+      const wallet = s?.devnetAddress;
+      const last = s?.ledger.find((r) => r.devnet);
+      const tx = (sig: string) => `https://explorer.solana.com/tx/${sig}?cluster=devnet`;
+      const step = (n: string, h: string, d: string, tone = "#ffffff") => (
+        <div className="rounded-[22px] p-4 shadow-sm" style={{ background: tone }}>
+          <div className="text-xs font-semibold text-[#9a9992]">{n}</div>
+          <div className="mt-1 font-semibold">{h}</div>
+          <div className="mt-1 text-sm text-[#6b6a64]">{d}</div>
+        </div>
+      );
+      return (
+        <div className="grid h-full content-center gap-[3.5vh]">
+          <div>
+            <R i={0}><Eyebrow>Appendix · architecture</Eyebrow></R>
+            <R i={1}><Big className="mt-3">What Solana does in AgentSeal</Big></R>
+          </div>
+          <R i={2}>
+            <div className="grid items-stretch gap-3 md:grid-cols-[1fr_auto_1fr_auto_1.6fr_auto_1fr]">
+              {step("1", "Guardian decides", "Allow, deny or ask - rules outside the model")}
+              <span className="hidden self-center text-xl text-[#9a9992] md:block">→</span>
+              {step("2", "TEE signs", "Ed25519 key sealed in AMD SEV-SNP")}
+              <span className="hidden self-center text-xl text-[#9a9992] md:block">→</span>
+              <div className="rounded-[22px] border-2 border-dashed p-4" style={{ borderColor: C.ledge }}>
+                <div className="text-xs font-semibold text-[#9a9992]">3 · one devnet transaction, all or nothing</div>
+                <div className="mt-2 grid gap-2 text-sm">
+                  <div className="rounded-xl bg-white px-3 py-2 shadow-sm"><b>Memo</b> <code className="text-[12px]">agentseal:v1:rec:allow:&lt;hash&gt;</code></div>
+                  <div className="rounded-xl bg-white px-3 py-2 shadow-sm"><b>Transfer</b> 0.001 SOL per USDC to the buyer</div>
+                </div>
+              </div>
+              <span className="hidden self-center text-xl text-[#9a9992] md:block">→</span>
+              {step("4", "Anyone checks", "Solana Explorer: public, permanent, timestamped")}
+            </div>
+          </R>
+          <R i={3}>
+            <div className="grid gap-3 md:grid-cols-3">
+              {[
+                ["Key registry memo", "Publishes the sealed key and its AMD attestation summary, once per key."],
+                ["Pending rule-change memo", "A new limit is public on Solana before it applies - a stolen login can't hide it."],
+                ["Only hashes on chain", "No customer data. About 0.000005 SOL per record, finalized in seconds."],
+              ].map(([h, d]) => (
+                <div key={h} className="rounded-[22px] bg-white p-4 shadow-sm"><div className="font-semibold">{h}</div><div className="mt-1 text-sm text-[#6b6a64]">{d}</div></div>
+              ))}
+            </div>
+          </R>
+          <R i={4}>
+            <div className="flex flex-wrap gap-2 text-sm font-semibold">
+              {wallet && <a href={`https://explorer.solana.com/address/${wallet}?cluster=devnet`} target="_blank" rel="noreferrer" className="rounded-full bg-[#1a1a1a] px-4 py-2 text-white">Shop wallet on Explorer ↗</a>}
+              {last?.devnet && <a href={tx(last.devnet)} target="_blank" rel="noreferrer" className="rounded-full bg-white px-4 py-2 shadow-sm">Latest record {last.id} ↗</a>}
+              {s?.registryTx && <a href={tx(s.registryTx)} target="_blank" rel="noreferrer" className="rounded-full bg-white px-4 py-2 shadow-sm">Key registry ↗</a>}
+            </div>
+          </R>
+        </div>
+      );
+    },
+  },
+  {
+    id: "solana-qa",
+    chapter: "Appendix",
+    title: "Questions on Solana",
+    notes: "Short answers to the Solana questions judges ask most. Two sentences each, then stop.",
+    body: () => (
+      <div className="grid h-full content-center gap-[3vh]">
+        <div>
+          <R i={0}><Eyebrow>Appendix · questions</Eyebrow></R>
+          <R i={1}><Big className="mt-3">Solana questions, answered briefly</Big></R>
+        </div>
+        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+          {[
+            ["Why not a database?", "A shop can quietly edit its own database. Solana is a public record nobody controls - not even us."],
+            ["Is Solana doing real work?", "It stores every decision's proof, moves the refund in the same transaction, and holds the key registry and rule changes."],
+            ["Why only a hash?", "Everything on chain is public forever. The fingerprint proves the record without exposing customer data."],
+            ["How do I check a record?", "Open the wallet on Solana Explorer: the memo shows the record hash and, for refunds, the transfer to the buyer."],
+            ["Why not Solana confidential compute?", "The starter kit says its sidecar can't sign agent tool calls yet, so we sealed the key in AMD SEV-SNP and publish the attestation on Solana."],
+            ["Is the money real?", "Devnet: SOL stands in for USDC at 0.001 per USDC. Mainnet means swapping one transfer for a USDC token transfer."],
+          ].map(([q, a], i) => (
+            <R key={q} i={i + 2}>
+              <div className="h-full rounded-[22px] bg-white p-4 shadow-sm">
+                <div className="font-semibold">{q}</div>
+                <div className="mt-1.5 text-[14px] leading-snug text-[#6b6a64]">{a}</div>
+              </div>
+            </R>
+          ))}
+        </div>
+      </div>
+    ),
+  },
 ];
