@@ -238,7 +238,7 @@ export async function handle(shopId: ShopId, text: string): Promise<Interaction>
     }, r.ms || undefined);
   }
   const it: Interaction = { id: next(s, "int"), shop: shopId, time: new Date().toISOString(), customer: CUSTOMER[intent], text, intent, result: "answered", attack: ATTACK.includes(intent), steps, turn, brain: brain ? brain.model : "scripted" };
-  const modelRow = { k: "brain", v: brain ? `${brain.model} · ${brain.ms}ms` : ignoredNote ? "Claude ignored the fake owner note - scripted trusting Ollie shown" : s.brain === "claude" && brainAvailable() ? (/no output generated/i.test(lastBrainError) ? "Claude declined (likely spotted the injection) - scripted vulnerable agent shown" : `script (model failed: ${lastBrainError || "unknown"})`) : "script" };
+  const modelRow = { k: "brain", v: brain ? `${brain.model} · ${brain.ms}ms` : ignoredNote ? "Claude ignored the fake owner note - scripted trusting Ollie shown" : s.brain === "claude" && brainAvailable() ? (/no (output|object) generated/i.test(lastBrainError) || intent === "review" ? "Claude declined (likely spotted the injection) - scripted vulnerable agent shown" : `script (model failed: ${lastBrainError || "unknown"})`) : "script" };
 
   if (!req) {
     timed(steps, { key: "agent", label: "Ollie answered", status: "ok", detail: "No money action needed.", rows: [modelRow] }, brain ? brain.ms - brain.route.ms : undefined);
