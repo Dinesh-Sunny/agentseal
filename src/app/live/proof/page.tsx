@@ -6,7 +6,7 @@ import { Suspense, useEffect, useState } from "react";
 import { ThinkingLoader } from "@/components/aui/thinking-loader";
 import { AgentLedger } from "@/components/live/AgentLedger";
 import { agent, useLive } from "@/components/live/LiveProvider";
-import { C } from "@/components/live/charts";
+import { C } from "@/components/live/palette";
 import { ThreatModel } from "@/components/live/ThreatModel";
 import { Card, PageHead } from "@/components/live/ui";
 

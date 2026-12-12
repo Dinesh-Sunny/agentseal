@@ -5,7 +5,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { Interaction } from "@/lib/live/engine";
-import { C } from "./charts";
+import { C } from "./palette";
 
 export function ApprovalCard({ it, cap, onApprove, onDeny, expiresIn = 300 }: { it: Interaction; cap: number; onApprove: () => Promise<void>; onDeny: () => Promise<void>; expiresIn?: number }) {
   const [busy, setBusy] = useState(false);

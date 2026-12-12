@@ -6,7 +6,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import type { LiveSummary } from "@/lib/live/engine";
-import { C } from "./charts";
+import { C } from "./palette";
 import { useNow } from "./LiveProvider";
 import { ago } from "./ui";
 

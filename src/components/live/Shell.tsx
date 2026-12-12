@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { NotificationStack, type Notice } from "@/components/aui/notification-stack";
 import { useLive } from "./LiveProvider";
-import { C } from "./charts";
+import { C } from "./palette";
 import css from "./live.module.css";
 
 const NAV = [

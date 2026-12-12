@@ -1,12 +1,13 @@
 // Live agent endpoint for the shop chats and the /live dashboard. POST only (see NOTES.md).
 
+import { createHash } from "node:crypto";
 import { z } from "zod";
 import { devnetAddress, devnetBalance } from "@/lib/chain/devnet";
 import { approve, deny, handle, live, proposeCap, resetLive, setBrain, setPaused, summary, verify } from "@/lib/live/engine";
 
 const Body = z.discriminatedUnion("action", [
   z.object({ action: z.literal("send"), shop: z.enum(["nook", "ledge"]), text: z.string().min(1).max(500) }),
-  z.object({ action: z.literal("summary") }),
+  z.object({ action: z.literal("summary"), etag: z.string().optional() }),
   z.object({ action: z.literal("approve"), interactionId: z.string() }),
   z.object({ action: z.literal("deny"), interactionId: z.string() }),
   z.object({ action: z.literal("status"), interactionId: z.string() }),
@@ -26,8 +27,13 @@ export async function POST(request: Request) {
   switch (b.action) {
     case "send":
       return Response.json({ ok: true, interaction: await handle(b.shop, b.text) });
-    case "summary":
-      return Response.json({ ok: true, summary: await summary() });
+    case "summary": {
+      // The dashboard polls every second; send the full summary only when it changed.
+      const json = JSON.stringify(await summary());
+      const etag = createHash("sha1").update(json).digest("base64url");
+      if (b.etag === etag) return Response.json({ ok: true, same: true, etag });
+      return new Response(`{"ok":true,"etag":"${etag}","summary":${json}}`, { headers: { "content-type": "application/json" } });
+    }
     case "approve": {
       const it = await approve(b.interactionId);
       return it ? Response.json({ ok: true, interaction: it }) : Response.json({ ok: false, reason: "Nothing waiting with that id." });

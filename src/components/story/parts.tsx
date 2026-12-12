@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import type { Interaction, LiveSummary } from "@/lib/live/engine";
 import type { Intent } from "@/components/chat/script";
-import { C } from "@/components/live/charts";
+import { C } from "@/components/live/palette";
 import { ResultPill } from "@/components/live/ui";
 import css from "./story.module.css";
 

@@ -5,7 +5,7 @@
 
 import { useState } from "react";
 import type { Interaction } from "@/lib/live/engine";
-import { C } from "./charts";
+import { C } from "./palette";
 import { useNow } from "./LiveProvider";
 
 const fmt = (t: number) => new Date(t).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit" });

@@ -4,7 +4,7 @@
 
 import type { LiveSummary } from "@/lib/live/engine";
 import { SUGGESTIONS } from "@/components/chat/script";
-import { C } from "@/components/live/charts";
+import { C } from "@/components/live/palette";
 import { Big, Count, CopyLine, Eyebrow, Go, Outcome, Padlock, R } from "./parts";
 import css from "./story.module.css";
 

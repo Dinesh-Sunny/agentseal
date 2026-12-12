@@ -4,7 +4,7 @@
 // warning = risky, a request traced along the flows, click a node or flow for details).
 
 import { useEffect, useState } from "react";
-import { C } from "./charts";
+import { C } from "./palette";
 
 type Node = { id: string; label: string; sub: string; x: number; y: number; boundary: string };
 type Flow = { id: string; from: string; to: string; data: string; safe: boolean; note: string };

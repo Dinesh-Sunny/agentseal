@@ -1,7 +1,7 @@
 // Small shared pieces for /live, in the Shelf design language (warm off-white, white rounded cards).
 
 import type { Interaction, Step } from "@/lib/live/engine";
-import { C } from "./charts";
+import { C } from "./palette";
 
 export const STATUS: Record<Step["status"], { c: string; icon: string; label: string }> = {
   ok: { c: C.good, icon: "✓", label: "ok" },

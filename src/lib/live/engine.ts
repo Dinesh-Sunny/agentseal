@@ -118,7 +118,7 @@ function freshShop(shop: ShopId): ShopState {
 }
 
 function fresh(): LiveState {
-  return { brain: "claude", chainLive: false, paused: false, signer: createMockSigner(devnetEnabled() ? seedBytes() : undefined), policy: structuredClone(basePolicy), policyHash: sha256(JSON.stringify(basePolicy)), shops: { nook: freshShop("nook"), ledge: freshShop("ledge") }, interactions: [], seq: {}, history: [], publishedHashes: [] };
+  return { brain: "claude", chainLive: devnetEnabled(), paused: false, signer: createMockSigner(devnetEnabled() ? seedBytes() : undefined), policy: structuredClone(basePolicy), policyHash: sha256(JSON.stringify(basePolicy)), shops: { nook: freshShop("nook"), ledge: freshShop("ledge") }, interactions: [], seq: {}, history: [], publishedHashes: [] };
 }
 
 const g = globalThis as unknown as { __live?: LiveState };
@@ -478,11 +478,14 @@ function applyDue(s: LiveState) {
 }
 
 /** What other apps get from verifyAgent(): code hash (mock attestation) and AIBOM hash. */
+const PROMPT_HASH = sha256(systemPrompt("ledge"));
+const CODE_HASH = sha256(`sealed-agent:${process.env.VERCEL_GIT_COMMIT_SHA ?? "local-dev"}`);
+
 function passport(s: LiveState) {
-  const aibom = { agent: "ollie", models: ["claude-haiku-5-5", "claude-sonnet-5-5"], router: "typesafe jev-latest", tools: s.policy.tools, prompt: sha256(systemPrompt("ledge")) };
+  const aibom = { agent: "ollie", models: ["claude-haiku-5-5", "claude-sonnet-5-5"], router: "typesafe jev-latest", tools: s.policy.tools, prompt: PROMPT_HASH };
   return {
     sealed: true,
-    codeHash: sha256(`sealed-agent:${process.env.VERCEL_GIT_COMMIT_SHA ?? "local-dev"}`),
+    codeHash: CODE_HASH,
     aibomHash: sha256(JSON.stringify(aibom)),
     aibom,
     denials: [...s.shops.ledge.records.values()].filter((r) => r.answer === "deny").length,

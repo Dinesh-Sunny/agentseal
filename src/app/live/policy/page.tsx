@@ -3,7 +3,7 @@
 
 import { AutonomyDial, LEVELS } from "@/components/live/AutonomyDial";
 import { useLive, useNow } from "@/components/live/LiveProvider";
-import { C, CapMeter } from "@/components/live/charts";
+import { C, CapMeter } from "@/components/live/palette";
 import { Card, PageHead } from "@/components/live/ui";
 
 const RULES = [

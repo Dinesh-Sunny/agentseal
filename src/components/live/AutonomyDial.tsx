@@ -4,7 +4,7 @@
 // SealedAgent twist: a change is a public rule change that waits before it applies.
 
 import { useState } from "react";
-import { C } from "./charts";
+import { C } from "./palette";
 
 export const LEVELS = [
   { cap: 0, name: "Always ask", note: "Every refund waits for you" },

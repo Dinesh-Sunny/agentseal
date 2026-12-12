@@ -7,7 +7,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import type { Interaction } from "@/lib/live/engine";
-import { C } from "./charts";
+import { C } from "./palette";
 
 const STAGES = [
   { id: "in", label: "Money requests", rule: "" },

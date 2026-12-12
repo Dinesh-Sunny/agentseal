@@ -3,7 +3,7 @@
 // decision, TEE sign, chain record, checks, reply.
 
 import type { Interaction } from "@/lib/live/engine";
-import { C } from "./charts";
+import { C } from "./palette";
 import { ResultPill, ShopTag, STATUS } from "./ui";
 import css from "./live.module.css";
 

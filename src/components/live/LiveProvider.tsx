@@ -1,7 +1,7 @@
 "use client";
 // One poll for every /live page: the summary lives here, pages read it with useLive().
 
-import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import type { LiveSummary } from "@/lib/live/engine";
 
 export async function agent<T = { ok: boolean }>(body: object): Promise<T> {
@@ -15,11 +15,24 @@ export const useLive = () => useContext(LiveCtx);
 
 export function LiveProvider({ children }: { children: React.ReactNode }) {
   const [s, setS] = useState<LiveSummary | null>(null);
-  const load = useCallback(() => agent<{ summary: LiveSummary }>({ action: "summary" }).then((r) => setS(r.summary)), []);
+  const etag = useRef<string | undefined>(undefined);
+  // Re-render only when the summary changed (server answers `same` otherwise).
+  const load = useCallback(
+    () =>
+      agent<{ summary?: LiveSummary; etag?: string; same?: boolean }>({ action: "summary", etag: etag.current }).then((r) => {
+        if (r.same || !r.summary) return;
+        etag.current = r.etag;
+        setS(r.summary);
+      }),
+    [],
+  );
   useEffect(() => {
     load();
-    const id = setInterval(load, 1000);
-    return () => clearInterval(id);
+    // Poll every second while the tab is visible; catch up at once when it comes back.
+    const id = setInterval(() => document.visibilityState === "visible" && load(), 1000);
+    const onShow = () => document.visibilityState === "visible" && load();
+    document.addEventListener("visibilitychange", onShow);
+    return () => (clearInterval(id), document.removeEventListener("visibilitychange", onShow));
   }, [load]);
   const act = useCallback(
     async (body: object) => {
