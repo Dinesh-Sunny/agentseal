@@ -14,8 +14,9 @@ const FRAMER_URL: Record<ShopId, string> = {
 export function ShopFrame({ shopId }: { shopId: ShopId }) {
   const shop = SHOPS[shopId];
   return (
-    <div className="fixed inset-0">
-      <iframe src={FRAMER_URL[shopId]} title={`${shop.name} shop`} className="h-full w-full border-0" />
+    <div className="fixed inset-0 overflow-hidden">
+      {/* The iframe runs 64px taller than the screen, so Framer's bottom-corner "Made in Framer" badge sits off-screen. */}
+      <iframe src={FRAMER_URL[shopId]} title={`${shop.name} shop`} className="w-full border-0" style={{ height: "calc(100% + 64px)" }} />
       <a
         href={`/chat/${shopId}`}
         className={`${s.lift} ${s.pop} fixed bottom-16 right-6 flex h-14 items-center gap-2.5 rounded-full pl-4 pr-5 text-[15px] font-medium text-white shadow-[0_12px_30px_rgba(0,0,0,0.18)]`}
