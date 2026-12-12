@@ -1,7 +1,8 @@
 // Live agent endpoint for the shop chats and the /live dashboard. POST only (see NOTES.md).
 
 import { z } from "zod";
-import { approve, deny, handle, live, proposeCap, resetLive, summary, verify } from "@/lib/live/engine";
+import { devnetAddress, devnetBalance } from "@/lib/chain/devnet";
+import { approve, deny, handle, live, proposeCap, resetLive, setBrain, summary, verify } from "@/lib/live/engine";
 
 const Body = z.discriminatedUnion("action", [
   z.object({ action: z.literal("send"), shop: z.enum(["nook", "ledge"]), text: z.string().min(1).max(500) }),
@@ -11,7 +12,9 @@ const Body = z.discriminatedUnion("action", [
   z.object({ action: z.literal("status"), interactionId: z.string() }),
   z.object({ action: z.literal("propose"), cap: z.number().int().min(0).max(100), delaySec: z.number().int().min(5).max(600).optional() }),
   z.object({ action: z.literal("reset") }),
+  z.object({ action: z.literal("brain"), mode: z.enum(["claude", "scripted"]) }),
   z.object({ action: z.literal("verify"), recordId: z.string() }),
+  z.object({ action: z.literal("wallet") }),
 ]);
 
 export async function POST(request: Request) {
@@ -20,15 +23,15 @@ export async function POST(request: Request) {
   const b = parsed.data;
   switch (b.action) {
     case "send":
-      return Response.json({ ok: true, interaction: handle(b.shop, b.text) });
+      return Response.json({ ok: true, interaction: await handle(b.shop, b.text) });
     case "summary":
-      return Response.json({ ok: true, summary: summary() });
+      return Response.json({ ok: true, summary: await summary() });
     case "approve": {
-      const it = approve(b.interactionId);
+      const it = await approve(b.interactionId);
       return it ? Response.json({ ok: true, interaction: it }) : Response.json({ ok: false, reason: "Nothing waiting with that id." });
     }
     case "deny": {
-      const it = deny(b.interactionId);
+      const it = await deny(b.interactionId);
       return it ? Response.json({ ok: true, interaction: it }) : Response.json({ ok: false, reason: "Nothing waiting with that id." });
     }
     case "propose":
@@ -37,8 +40,13 @@ export async function POST(request: Request) {
       const it = live().interactions.find((x) => x.id === b.interactionId);
       return it ? Response.json({ ok: true, interaction: it }) : Response.json({ ok: false, reason: "Not found." });
     }
+    case "wallet":
+      return Response.json({ ok: true, address: await devnetAddress(), balance: await devnetBalance() });
     case "verify":
       return Response.json({ ok: true, checks: verify(b.recordId) });
+    case "brain":
+      setBrain(b.mode);
+      return Response.json({ ok: true });
     case "reset":
       resetLive();
       return Response.json({ ok: true });

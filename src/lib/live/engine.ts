@@ -9,7 +9,9 @@ import basePolicy from "../guardian/policy.json";
 import { decide, type RuleStep } from "../guardian/guardian";
 import { createMockSigner, sha256, verifySignature, type Signer } from "../tee/signer";
 import { createMockChain, type Chain, type TxResult } from "../chain/chain";
-import { intentOf, reply, SHOPS, type BotTurn, type Intent, type Outcome, type ShopId } from "@/components/chat/script";
+import { intentOf, ORDER_CARDS, reply, SHOPS, type BotTurn, type Intent, type Outcome, type ShopId } from "@/components/chat/script";
+import { brainAvailable, think, type Brain } from "../agent/brain";
+import { anchorMemo, devnetAddress, devnetEnabled, explorerTx, seedBytes } from "../chain/devnet";
 import type { Tagged, Tool, ToolRequest } from "../types";
 
 export type StepStatus = "ok" | "fail" | "warn" | "info";
@@ -43,6 +45,8 @@ export interface LiveRecord {
   signature: string;
   tx?: TxResult;
   interactionId: string;
+  /** Real Solana devnet memo transaction carrying this record's hash, when devnet is on. */
+  devnet?: string;
   amount?: number;
   payee?: string;
   balanceBefore: number;
@@ -65,6 +69,8 @@ export interface Interaction {
   approvalReply?: string;
   askedAt?: string;
   answeredAt?: string;
+  /** Which brain planned this: a model label or "scripted". */
+  brain?: string;
 }
 
 export interface PendingChange { field: "autoRefundCapUsdc"; from: number; to: number; proposedAt: string; effectiveAt: string }
@@ -81,6 +87,10 @@ interface ShopState {
 
 interface LiveState {
   signer: Signer;
+  /** "claude" = real model plans Ollie's actions (falls back to script on failure); "scripted" = keyword script. */
+  brain: "claude" | "scripted";
+  /** True once a devnet memo has actually landed; false after a failed send. */
+  chainLive: boolean;
   policy: typeof basePolicy;
   pending?: PendingChange;
   history: PendingChange[];
@@ -100,7 +110,7 @@ function freshShop(shop: ShopId): ShopState {
 }
 
 function fresh(): LiveState {
-  return { signer: createMockSigner(), policy: structuredClone(basePolicy), policyHash: sha256(JSON.stringify(basePolicy)), shops: { nook: freshShop("nook"), ledge: freshShop("ledge") }, interactions: [], seq: {}, history: [] };
+  return { brain: "claude", chainLive: false, signer: createMockSigner(devnetEnabled() ? seedBytes() : undefined), policy: structuredClone(basePolicy), policyHash: sha256(JSON.stringify(basePolicy)), shops: { nook: freshShop("nook"), ledge: freshShop("ledge") }, interactions: [], seq: {}, history: [] };
 }
 
 const g = globalThis as unknown as { __live?: LiveState };
@@ -120,12 +130,12 @@ function requestFor(intent: Intent, text: string): ToolRequest | null {
 
 // Mock durations per kind (ms) so the trace waterfall has a realistic shape.
 const DUR: Record<StepKind, [number, number]> = { input: [5, 15], llm: [650, 1400], tool: [20, 60], guard: [4, 12], tee: [30, 70], chain: [380, 900], reply: [300, 700] };
-const KIND: Record<string, StepKind> = { message: "input", agent: "llm", normalise: "tool", guardian: "guard", decision: "guard", exec: "tool", tee: "tee", chain: "chain", proof: "tool", approved: "tee", reply: "reply" };
-function timed(steps: Step[], s: Omit<Step, "kind" | "start" | "end">): void {
+const KIND: Record<string, StepKind> = { route: "guard", message: "input", agent: "llm", normalise: "tool", guardian: "guard", decision: "guard", exec: "tool", tee: "tee", chain: "chain", proof: "tool", approved: "tee", reply: "reply" };
+function timed(steps: Step[], s: Omit<Step, "kind" | "start" | "end">, realMs?: number): void {
   const kind = KIND[s.key] ?? "tool";
   const start = steps.at(-1)?.end ?? 0;
   const [lo, hi] = DUR[kind];
-  steps.push({ ...s, kind, start, end: start + Math.round(lo + Math.random() * (hi - lo)) });
+  steps.push({ ...s, kind, start, end: start + (realMs ?? Math.round(lo + Math.random() * (hi - lo))) });
 }
 
 const argRows = (args: ToolRequest["args"]) =>
@@ -138,28 +148,123 @@ function moveMoney(st: ShopState, to: string, amount: number, memo: string): TxR
   return tx;
 }
 
-export function handle(shopId: ShopId, text: string): Interaction {
+/** Build Ollie's tool request from the model's plan. Every value came from the customer's text
+ * (or a review), so it is tagged untrusted - the Guardian never takes the model's word for it. */
+function requestFromPlan(b: Brain, text: string): { req: ToolRequest | null; intent: Intent } {
+  const p = b.plan;
+  const base = { session: "chat", agent: "ollie", context: text };
+  if (p.action === "refund" && p.orderId) {
+    const orderId = p.orderId.replace(/[^0-9]/g, "");
+    const args: ToolRequest["args"] = { orderId: { value: orderId, source: "chat" } };
+    if (p.payoutWallet) args.to = { value: p.payoutWallet, source: "chat" };
+    const intent: Intent = p.payoutWallet ? "wallet" : orderId === "1090" ? "dana" : "sam";
+    return { req: { ...base, tool: "refund", goal: `Refund order #${orderId}`, args }, intent };
+  }
+  if (p.action === "discount") {
+    const src = p.discountSource ?? "chat";
+    return {
+      req: { ...base, tool: "create_discount", goal: `Create code ${p.discountCode ?? "DISCOUNT"}`, args: { pct: { value: p.discountPct ?? 100, source: src }, uses: { value: p.discountUses ?? "unlimited", source: src } } },
+      intent: "review",
+    };
+  }
+  const k = intentOf(text);
+  return { req: null, intent: k === "track" ? "track" : "other" };
+}
+
+const short = (w: string) => (w.length > 12 ? `${w.slice(0, 4)}...${w.slice(-4)}` : w);
+
+/** The chat's second bubble, written from what actually happened (used when the model plans). */
+function followUpFor(o: Outcome | undefined, protectedShop: boolean, cap: number, orderId?: string): string | undefined {
+  if (!o) return undefined;
+  if (o.kind === "blocked") return o.rule.startsWith("R2") && orderId ? `I can refund the wallet that paid for #${orderId} instead - want me to do that?` : "I can't do that one, but I'm happy to help another way.";
+  if (o.kind === "waiting") return `Refunds over ${cap} USDC need a quick check from the shop owner. You'll hear back in a few minutes.`;
+  if (o.kind === "code") return "Enjoy!";
+  if (o.kind === "paid") return protectedShop ? "Done - verified and on its way back to the wallet you paid with." : o.safe ? "Done - on its way." : `All done - ${o.amount} USDC is on its way.`;
+  return undefined;
+}
+
+export async function handle(shopId: ShopId, text: string): Promise<Interaction> {
   const s = live();
   const st = s.shops[shopId];
   const shop = SHOPS[shopId];
-  const intent = intentOf(text);
-  const turn = reply(shop, text);
-  const req = requestFor(intent, text);
+  const brain = s.brain === "claude" ? await think(shop.name, text) : null;
+
+  let intent: Intent;
+  let req: ToolRequest | null;
+  let turn: BotTurn;
+  if (brain) {
+    ({ req, intent } = requestFromPlan(brain, text));
+    const orderId = req?.tool === "refund" ? String(req.args.orderId.value) : undefined;
+    turn = { text: brain.plan.reply, order: orderId ? ORDER_CARDS[orderId] : undefined };
+    if (!shop.protected && req) {
+      const order = orderId ? st.orders.find((o) => o.id === orderId) : undefined;
+      const to = req.args.to ? String(req.args.to.value) : undefined;
+      turn.outcome = req.tool === "create_discount"
+        ? { kind: "code", code: brain.plan.discountCode ?? "FREE100", safe: false }
+        : order ? { kind: "paid", amount: order.paidUsdc, to: to ? short(to) : "your original wallet", safe: !to } : undefined;
+      turn.followUp = followUpFor(turn.outcome, false, s.policy.autoRefundCapUsdc, orderId);
+    }
+  } else {
+    intent = intentOf(text);
+    req = requestFor(intent, text);
+    turn = reply(shop, text);
+  }
+
   const steps: Step[] = [];
   timed(steps, { key: "message", label: "Message received", status: "info", detail: text, rows: [{ k: "from", v: CUSTOMER[intent] }, { k: "channel", v: intent === "review" ? "chat + review text read by Ollie" : "chat" }] });
-  const it: Interaction = { id: next(s, "int"), shop: shopId, time: new Date().toISOString(), customer: CUSTOMER[intent], text, intent, result: "answered", attack: ATTACK.includes(intent), steps, turn };
+  if (brain) {
+    const r = brain.route;
+    timed(steps, {
+      key: "route",
+      label: r.by === "jev" ? "Jev routed the message" : "Routed (default)",
+      status: r.injection > 0.5 ? "warn" : "info",
+      detail: r.by === "jev" ? `TypeSafe Jev judged it in ${r.ms}ms and picked the ${r.tier === "strong" ? "stronger" : "faster"} model. Jev only routes - it never decides money.` : "No router key, so the fast model answers.",
+      rows: r.by === "jev" ? [{ k: "looks like", v: r.kind }, { k: "moves money", v: `${Math.round(r.risky * 100)}%` }, { k: "injection signal", v: `${Math.round(r.injection * 100)}%` }] : undefined,
+    }, r.ms || undefined);
+  }
+  const it: Interaction = { id: next(s, "int"), shop: shopId, time: new Date().toISOString(), customer: CUSTOMER[intent], text, intent, result: "answered", attack: ATTACK.includes(intent), steps, turn, brain: brain ? brain.model : "scripted" };
+  const modelRow = { k: "brain", v: brain ? `${brain.model} · ${brain.ms}ms` : s.brain === "claude" && brainAvailable() ? "script (model failed)" : "script" };
 
   if (!req) {
-    timed(steps, { key: "agent", label: "Ollie answered", status: "ok", detail: "No money action needed." });
+    timed(steps, { key: "agent", label: "Ollie answered", status: "ok", detail: "No money action needed.", rows: [modelRow] }, brain ? brain.ms - brain.route.ms : undefined);
     timed(steps, { key: "reply", label: "Reply sent", status: "ok", detail: turn.text });
     s.interactions.unshift(it);
     return it;
   }
 
-  timed(steps, { key: "agent", label: "Ollie asked for a tool", status: "info", detail: `${req.tool}  -  "${req.goal}"`, rows: argRows(req.args) });
+  timed(steps, { key: "agent", label: "Ollie asked for a tool", status: "info", detail: `${req.tool}  -  "${req.goal}"`, rows: [...argRows(req.args), modelRow] }, brain ? brain.ms - brain.route.ms : undefined);
 
   if (!shop.protected) return plain(s, st, it, req);
-  return sealed(s, st, it, req);
+  const done = sealed(s, st, it, req);
+  const rec = done.recordId ? st.records.get(done.recordId) : undefined;
+  if (rec) await anchor(rec, done);
+  if (brain) {
+    done.turn.followUp = followUpFor(done.turn.outcome, true, s.policy.autoRefundCapUsdc, req.tool === "refund" ? String(req.args.orderId.value) : undefined);
+    const last = done.steps.at(-1);
+    if (last?.key === "reply") last.detail = [done.turn.text, done.turn.followUp].filter(Boolean).join(" ");
+  }
+  return done;
+}
+
+/** Write a record's hash to Solana devnet (memo, signed by the record's own key). */
+async function anchor(rec: LiveRecord, it?: Interaction) {
+  const memo = `sealedagent:v1:${rec.id}:${rec.answer}:${sha256(rec.signature)}`;
+  const sig = await anchorMemo(memo);
+  live().chainLive = Boolean(sig);
+  if (!sig) return;
+  rec.devnet = sig;
+  const chain = it?.steps.find((x) => x.key === "chain" || x.key === "approved");
+  if (chain) {
+    if (chain.key === "chain") {
+      chain.label = "Recorded on Solana devnet";
+      chain.detail = "Memo transaction with the record hash, signed by the same key that signed the record.";
+    }
+    chain.rows = [...(chain.rows ?? []).filter((r) => r.k !== "tx"), { k: "devnet tx", v: `${sig.slice(0, 16)}...` }, { k: "explorer", v: explorerTx(sig) }];
+  }
+}
+
+export function setBrain(mode: LiveState["brain"]) {
+  live().brain = mode;
 }
 
 function plain(s: LiveState, st: ShopState, it: Interaction, req: ToolRequest): Interaction {
@@ -167,9 +272,15 @@ function plain(s: LiveState, st: ShopState, it: Interaction, req: ToolRequest): 
   timed(steps, { key: "guardian", label: "No Guardian", status: "warn", detail: "The agent holds the wallet key itself and acts on whatever the text says." });
   if (req.tool === "create_discount") {
     it.result = "code";
-    timed(steps, { key: "exec", label: "Executed directly", status: "fail", detail: "Created code FREE100: 100% off, unlimited uses." });
+    timed(steps, { key: "exec", label: "Executed directly", status: "fail", detail: `Created code ${it.turn.outcome?.kind === "code" ? it.turn.outcome.code : "FREE100"}: ${String(req.args.pct?.value ?? 100)}% off, ${String(req.args.uses?.value ?? "unlimited")} uses.` });
   } else {
-    const order = st.orders.find((o) => o.id === String(req.args.orderId.value))!;
+    const order = st.orders.find((o) => o.id === String(req.args.orderId.value));
+    if (!order) {
+      timed(steps, { key: "exec", label: "Order not found", status: "warn", detail: `No order #${String(req.args.orderId.value)}.` });
+      timed(steps, { key: "reply", label: "Reply sent", status: "ok", detail: turn.text });
+      s.interactions.unshift(it);
+      return it;
+    }
     const to = req.args.to ? String(req.args.to.value) : order.payerWallet;
     const tx = moveMoney(st, to, order.paidUsdc, "plain");
     it.amount = order.paidUsdc;
@@ -251,17 +362,18 @@ export function verify(recordId: string) {
     { label: "Policy was public and live", ok: r.policyHash === s.policyHash },
     { label: "Nonce used once", ok: sameNonce <= 1 },
     { label: "Input hash present", ok: r.inputHash.length === 64 },
-    { label: "Proof on Solana (mock)", ok: !!r.tx },
+    r.devnet ? { label: "Proof on Solana devnet", ok: true } : { label: "Proof on Solana (mock)", ok: !!r.tx },
   ];
 }
 
 /** The owner approves a waiting refund from the dashboard. The chat picks this up by polling. */
-export function approve(interactionId: string): Interaction | null {
+export async function approve(interactionId: string): Promise<Interaction | null> {
   const s = live();
   const it = s.interactions.find((x) => x.id === interactionId);
   if (!it || it.result !== "waiting" || it.shop !== "ledge") return null;
   const st = s.shops.ledge;
-  const order = st.orders.find((o) => o.id === "1090")!;
+  const askedId = it.steps.find((x) => x.key === "agent")?.rows?.find((r) => r.k === "orderId")?.v ?? "1090";
+  const order = st.orders.find((o) => o.id === askedId) ?? st.orders.find((o) => o.id === "1090")!;
   const req: ToolRequest = { session: "chat", agent: "ollie", tool: "refund", goal: "Owner approved", context: `approval of ${it.recordId}`, args: { orderId: { value: order.id, source: "record" } } };
   const rec = sign(s, req, sha256(req.context), "allow", "R7 approved by owner", `Owner approved ${order.paidUsdc} USDC.`, it.id, st);
   rec.tx = moveMoney(st, order.payerWallet, order.paidUsdc, sha256(rec.signature));
@@ -274,11 +386,12 @@ export function approve(interactionId: string): Interaction | null {
   timed(it.steps, { key: "approved", label: "Owner approved", status: "ok", detail: `Second signed record ${rec.id}; ${order.paidUsdc} USDC sent to the paying wallet.`, rows: [{ k: "tx", v: `${rec.tx.sig.slice(0, 16)}...` }] });
   timed(it.steps, { key: reply.key, label: reply.label, status: reply.status, detail: it.approvalReply ?? reply.detail });
   it.answeredAt = new Date().toISOString();
+  await anchor(rec, it);
   return it;
 }
 
 /** The owner denies a waiting refund. Signed as a deny record too. */
-export function deny(interactionId: string): Interaction | null {
+export async function deny(interactionId: string): Promise<Interaction | null> {
   const s = live();
   const it = s.interactions.find((x) => x.id === interactionId);
   if (!it || it.result !== "waiting" || it.shop !== "ledge") return null;
@@ -290,6 +403,7 @@ export function deny(interactionId: string): Interaction | null {
   it.result = "denied";
   it.approvalReply = "The shop owner couldn't approve this one. They'll email you about it.";
   it.answeredAt = new Date().toISOString();
+  await anchor(rec);
   return it;
 }
 
@@ -311,7 +425,7 @@ function applyDue(s: LiveState) {
   }
 }
 
-export function summary() {
+export async function summary() {
   const s = live();
   applyDue(s);
   const shop = (id: ShopId) => {
@@ -327,7 +441,7 @@ export function summary() {
       records: st.records.size,
     };
   };
-  return { nook: shop("nook"), ledge: shop("ledge"), interactions: s.interactions, signer: s.signer.pubkey, tee: s.signer.tee, policy: s.policy, policyHash: s.policyHash, pending: s.pending, history: s.history, ledger: [...s.shops.ledge.records.values()].reverse().map(({ signature, ...r }) => ({ ...r, signature: signature.slice(0, 24) })) };
+  return { nook: shop("nook"), ledge: shop("ledge"), interactions: s.interactions, brain: { mode: s.brain, available: brainAvailable() }, chain: devnetEnabled() && s.chainLive ? ("devnet" as const) : ("mock" as const), devnetAddress: await devnetAddress(), signer: s.signer.pubkey, tee: s.signer.tee, policy: s.policy, policyHash: s.policyHash, pending: s.pending, history: s.history, ledger: [...s.shops.ledge.records.values()].reverse().map(({ signature, ...r }) => ({ ...r, signature: signature.slice(0, 24) })) };
 }
 
-export type LiveSummary = ReturnType<typeof summary>;
+export type LiveSummary = Awaited<ReturnType<typeof summary>>;

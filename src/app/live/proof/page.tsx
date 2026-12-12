@@ -71,6 +71,7 @@ function Proof() {
               </ul>
             )}
           </Card>
+          <WalletCard />
           <Card title="Agent Passport" hint="What other apps get from verifyAgent()">
             <div className="flex items-center gap-3">
               <div className="grid size-10 shrink-0 place-items-center rounded-full text-sm font-semibold text-white" style={{ background: C.ledge }}>O</div>
@@ -94,5 +95,43 @@ function Proof() {
         <ThreatModel />
       </Card>
     </>
+  );
+}
+
+/** The devnet wallet = the record-signing key. Shows balance and where to fund it. */
+function WalletCard() {
+  const [w, setW] = useState<{ address: string | null; balance: number | null } | null>(null);
+  useEffect(() => {
+    let on = true;
+    const load = () => agent<{ address: string | null; balance: number | null }>({ action: "wallet" }).then((r) => on && setW(r));
+    load();
+    const id = setInterval(load, 15000);
+    return () => {
+      on = false;
+      clearInterval(id);
+    };
+  }, []);
+  if (!w) return null;
+  if (!w.address)
+    return (
+      <Card title="Solana devnet" hint="Records use the mock chain">
+        <p className="rounded-2xl bg-[#f6f6f3] p-3 text-xs text-[#6b6a64]">Set SEALED_SIGNER_SEED to write every record&apos;s hash to Solana devnet.</p>
+      </Card>
+    );
+  const low = (w.balance ?? 0) < 0.01;
+  return (
+    <Card title="Solana devnet" hint="This key signs every record and pays for its devnet memo">
+      <div className="rounded-2xl bg-[#f6f6f3] p-3 text-xs">
+        <div className="text-[#6b6a64]">Wallet</div>
+        <a href={`https://explorer.solana.com/address/${w.address}?cluster=devnet`} target="_blank" rel="noreferrer" className="block truncate font-mono text-[12px] underline-offset-2 hover:underline">{w.address}</a>
+        <div className="mt-2 flex items-center justify-between">
+          <span className="text-[#6b6a64]">Balance</span>
+          <span className="font-semibold tabular-nums" style={{ color: low ? C.crit : C.good }}>{w.balance === null ? "unknown" : `${w.balance.toFixed(3)} SOL`}</span>
+        </div>
+      </div>
+      {low && (
+        <a href="https://faucet.solana.com" target="_blank" rel="noreferrer" className="mt-2 block rounded-full bg-[#1a1a1a] py-2 text-center text-xs font-semibold text-white">Fund it at faucet.solana.com ↗</a>
+      )}
+    </Card>
   );
 }

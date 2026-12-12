@@ -93,7 +93,7 @@ const CHECKS = [
   "Proof on Solana",
 ];
 
-export function ProofDrawer({ outcome, shop, onClose }: { outcome: Outcome; shop: Shop; onClose: () => void }) {
+export function ProofDrawer({ outcome, shop, onClose, explorer }: { outcome: Outcome; shop: Shop; onClose: () => void; explorer?: string }) {
   const title = outcome.kind === "blocked" ? "Why this was blocked" : outcome.kind === "waiting" ? "Waiting for approval" : outcome.kind === "paid" && outcome.amount ? "Refund verified" : "This agent is verified";
   return (
     <div className="fixed inset-0 z-50 flex justify-end">
@@ -114,8 +114,13 @@ export function ProofDrawer({ outcome, shop, onClose }: { outcome: Outcome; shop
         </ul>
         {"recordId" in outcome && (
           <div className="mt-6 rounded-2xl bg-white p-4 text-[13px] text-neutral-600">
-            Signed record <span className="font-mono text-neutral-900">{outcome.recordId}</span> · TEE: mock · chain: mock devnet
+            Signed record <span className="font-mono text-neutral-900">{outcome.recordId}</span> · TEE: mock · chain: {explorer ? "Solana devnet" : "mock devnet"}
           </div>
+        )}
+        {explorer && (
+          <a href={explorer} target="_blank" rel="noreferrer" className="mt-3 flex items-center justify-between rounded-2xl bg-white p-4 text-[14px] font-medium hover:bg-neutral-50">
+            View the record on Solana Explorer <span aria-hidden>↗</span>
+          </a>
         )}
         <button onClick={onClose} className="mt-8 w-full rounded-full py-3 text-[15px] font-medium text-white" style={{ background: shop.accent }}>Done</button>
       </aside>

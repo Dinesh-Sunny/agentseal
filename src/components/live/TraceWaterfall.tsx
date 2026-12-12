@@ -92,7 +92,7 @@ export function TraceWaterfall({ it }: { it: Interaction }) {
                   {s.rows && (
                     <dl className="mt-2 grid gap-1">
                       {s.rows.map((r) => (
-                        <div key={r.k} className="flex gap-2"><dt className="text-[#9a9992]">{r.k}</dt><dd className="ml-auto truncate font-mono">{r.v}</dd></div>
+                        <div key={r.k} className="flex gap-2"><dt className="text-[#9a9992]">{r.k}</dt><dd className="ml-auto truncate font-mono">{r.v.startsWith("https://") ? <a href={r.v} target="_blank" rel="noreferrer" className="underline">Explorer ↗</a> : r.v}</dd></div>
                       ))}
                     </dl>
                   )}

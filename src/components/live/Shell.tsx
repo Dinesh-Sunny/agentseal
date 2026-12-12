@@ -58,8 +58,19 @@ export function Shell({ children }: { children: React.ReactNode }) {
             {NAV.map((n) => <Link key={n.href} href={n.href} className={`rounded-full px-2.5 py-1 text-xs ${active(n.href) ? "bg-white" : ""}`}>{n.label}</Link>)}
           </nav>
           <div className="ml-auto flex gap-2 text-xs">
+            {s && (
+              <span className="flex items-center gap-1 rounded-full bg-white p-0.5 shadow-sm" title={s.brain.available ? "Who plans Ollie's actions" : "No model key set - Ollie uses the script"}>
+                <span className="pl-2 pr-1 text-[#6b6a64]">Ollie</span>
+                {(["claude", "scripted"] as const).map((m) => (
+                  <button key={m} onClick={() => act({ action: "brain", mode: m })} disabled={m === "claude" && !s.brain.available}
+                    className={`rounded-full px-2.5 py-0.5 font-medium transition disabled:opacity-40 ${s.brain.mode === m && (m === "scripted" || s.brain.available) ? "bg-[#1a1a1a] text-white" : "text-[#55544f] hover:bg-[#f1f0ec]"}`}>
+                    {m === "claude" ? "Claude" : "Script"}
+                  </button>
+                ))}
+              </span>
+            )}
             <span className="rounded-full border border-black/10 px-2.5 py-1 font-medium text-[#6b6a64]">TEE: MOCK</span>
-            <span className="rounded-full border border-black/10 px-2.5 py-1 font-medium text-[#6b6a64]">Chain: MOCK devnet</span>
+            <span className="rounded-full border border-black/10 px-2.5 py-1 font-medium text-[#6b6a64]">{s?.chain === "devnet" ? "Chain: Solana devnet" : "Chain: MOCK devnet"}</span>
           </div>
         </header>
         <main className="mx-auto grid max-w-[1400px] gap-5 px-6 py-6">{children}</main>

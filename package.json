@@ -9,6 +9,11 @@
     "lint": "eslint"
   },
   "dependencies": {
+    "@ai-sdk/anthropic": "^4.0.120",
+    "@solana-program/memo": "^0.16.0",
+    "@solana/kit": "^8.6.0",
+    "@typesafe-ai/sdk": "^0.7.0",
+    "ai": "^7.1.5",
     "next": "16.5.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",

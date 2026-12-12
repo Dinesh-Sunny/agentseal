@@ -50,7 +50,7 @@ export function Lifecycle({ it, onApprove }: { it: Interaction; onApprove: (id: 
                   {s.rows.map((r) => (
                     <div key={r.k} className="flex items-center gap-2">
                       <dt className="text-[#6b6a64]">{r.k}</dt>
-                      <dd className="ml-auto truncate font-mono">{r.v}</dd>
+                      <dd className="ml-auto truncate font-mono">{r.v.startsWith("https://") ? <a href={r.v} target="_blank" rel="noreferrer" className="underline underline-offset-2">Solana Explorer ↗</a> : r.v}</dd>
                       {r.tag && (
                         <span className={`rounded-full px-1.5 py-px text-[10px] font-semibold ${r.tag === "trusted" ? "bg-[#dff3e3] text-[#0b6b1d]" : "bg-[#fde4e4] text-[#a32020]"}`}>
                           {r.tag === "trusted" ? "✓ trusted" : "✕ untrusted"}

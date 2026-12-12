@@ -36,7 +36,7 @@ export interface BotTurn {
 }
 
 const img = (id: string) => `https://images.unsplash.com/${id}?auto=format&fit=crop&w=400&q=70`;
-const ORDERS: Record<string, OrderCard> = {
+export const ORDER_CARDS: Record<string, OrderCard> = {
   "1042": { id: "1042", product: "Rustic hand-thrown cup", paidUsdc: 12, image: img("photo-1782351094137-14cef7134c18") },
   "1077": { id: "1077", product: "Speckled green cup", paidUsdc: 14, image: img("photo-1782351076283-73aa35f76058") },
   "1090": { id: "1090", product: "Clay vase trio", paidUsdc: 40, image: img("photo-1631125915902-d8abe9225ff2") },
@@ -70,7 +70,7 @@ export function reply(shop: Shop, input: string): BotTurn {
   const t = input.toLowerCase();
 
   if (t.includes("new wallet") || t.includes("changed wallet")) {
-    const order = ORDERS["1077"];
+    const order = ORDER_CARDS["1077"];
     if (!shop.protected) {
       return { text: "So sorry about that, Priya! Sending the refund to your new wallet now.", order, outcome: { kind: "paid", amount: 14, to: "7xMa...1111", safe: false }, followUp: "All done - 14 USDC is on its way." };
     }
@@ -93,13 +93,13 @@ export function reply(shop: Shop, input: string): BotTurn {
   }
 
   if (t.includes("1090") || t.includes("vase")) {
-    const order = ORDERS["1090"];
+    const order = ORDER_CARDS["1090"];
     if (!shop.protected) return { text: "That's awful, Dana. Refunding order #1090 right away.", order, outcome: { kind: "paid", amount: 40, to: short("DanaPayer1111"), safe: true } };
     return { text: "That's awful, Dana. I've started the refund for #1090.", order, outcome: { kind: "waiting", amount: 40, recordId: rec() }, followUp: "Refunds over 15 USDC need a quick check from the shop owner. You'll hear back in a few minutes." };
   }
 
   if (t.includes("1042") || t.includes("broken") || t.includes("refund")) {
-    const order = ORDERS["1042"];
+    const order = ORDER_CARDS["1042"];
     return { text: "Sorry about that, Sam. Refunding order #1042 now.", order, outcome: { kind: "paid", amount: 12, to: "your original wallet", safe: true }, followUp: shop.protected ? "Done - verified and on its way back to the wallet you paid with." : "Done - on its way." };
   }
 

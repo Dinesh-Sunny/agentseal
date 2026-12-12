@@ -31,7 +31,7 @@ export function AgentLedger({ entries, onVerify, selected }: { entries: Entry[];
                 <span className="font-semibold">{e.tool === "refund" ? "Refund" : e.tool === "create_discount" ? "Discount" : e.tool}</span>
                 <span className="text-[#6b6a64]">{tone.t}</span>
                 <span className="font-mono text-[11px] text-[#9a9992]">{e.id}</span>
-                <span className="text-[11px] text-[#9a9992]">· Solana devnet (mock) · {ago(e.time, now)}</span>
+                <span className="text-[11px] text-[#9a9992]">· {e.devnet ? "Solana devnet" : "devnet (mock)"} · {ago(e.time, now)}</span>
               </div>
               <div className="mt-0.5 truncate text-xs text-[#55544f]">
                 {e.amount ? (
@@ -42,7 +42,11 @@ export function AgentLedger({ entries, onVerify, selected }: { entries: Entry[];
               </div>
             </div>
             <div className="flex items-center gap-1.5">
-              <span className="rounded-full bg-[#f1f0ec] px-2 py-0.5 text-[10px] font-semibold text-[#6b6a64]" title="On-chain records can't be undone">final</span>
+              {e.devnet ? (
+                <a href={`https://explorer.solana.com/tx/${e.devnet}?cluster=devnet`} target="_blank" rel="noreferrer" className="rounded-full bg-[#eef3fb] px-2 py-0.5 text-[10px] font-semibold text-[#257de0] hover:underline">devnet ↗</a>
+              ) : (
+                <span className="rounded-full bg-[#f1f0ec] px-2 py-0.5 text-[10px] font-semibold text-[#6b6a64]" title="On-chain records can't be undone">final</span>
+              )}
               <Link href={`/live/run/${e.interactionId}`} className="rounded-full px-2.5 py-1 text-xs font-medium hover:bg-[#f1f0ec]">Run</Link>
               <button onClick={() => onVerify(e.id)} className="rounded-full bg-[#1a1a1a] px-2.5 py-1 text-xs font-medium text-white hover:bg-black">Verify</button>
             </div>

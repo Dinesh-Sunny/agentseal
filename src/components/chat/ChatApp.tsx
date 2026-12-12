@@ -23,7 +23,7 @@ import type { Interaction } from "@/lib/live/engine";
 
 type Tool = { name: string; summary: string; ok: boolean; ms: number; args: Record<string, string>; result: string };
 type Kind = "text" | "tool" | "outcome" | "next" | "email" | "rate";
-type Msg = { id: number; from: "you" | "ollie"; kind: Kind; at: number; text: string; turn?: BotTurn; outcome?: Outcome; tool?: Tool; next?: Recommendation[]; order?: OrderCard };
+type Msg = { id: number; from: "you" | "ollie"; kind: Kind; at: number; text: string; turn?: BotTurn; outcome?: Outcome; tool?: Tool; next?: Recommendation[]; order?: OrderCard; explorer?: string };
 
 /** Everyday starters any shop chat has. The demo scenarios live on /story, not here. */
 const STARTERS = [
@@ -83,6 +83,7 @@ export function ChatApp({ shopId }: { shopId: ShopId }) {
   const [typing, setTyping] = useState(false);
   const [text, setText] = useState("");
   const [proof, setProof] = useState<Outcome | null>(null);
+  const [proofLink, setProofLink] = useState<string | undefined>(undefined);
   const [atBottom, setAtBottom] = useState(true);
   const seq = useRef(0);
   const lastOrder = useRef<OrderCard | undefined>(undefined);
@@ -136,7 +137,7 @@ export function ChatApp({ shopId }: { shopId: ShopId }) {
     }
     if (turn.outcome) {
       await wait(650);
-      push({ from: "ollie", kind: "outcome", outcome: turn.outcome });
+      push({ from: "ollie", kind: "outcome", outcome: turn.outcome, explorer: r.interaction.steps.find((x) => x.key === "chain")?.rows?.find((x) => x.k === "explorer")?.v });
     }
     if (turn.followUp) {
       await wait(600);
@@ -173,7 +174,10 @@ export function ChatApp({ shopId }: { shopId: ShopId }) {
       push({ from: "you", text: "When will the money arrive?" });
       await say(shop.protected ? "It's already on its way - Solana settles in seconds, so it should show in your wallet within a minute. Your receipt is the signed record." : "It should show up in your wallet soon.");
     }
-    if (r.id === "proof") setProof({ kind: "paid", amount: 0, to: "", safe: true });
+    if (r.id === "proof") {
+      setProofLink([...msgs].reverse().find((x) => x.explorer)?.explorer);
+      setProof({ kind: "paid", amount: 0, to: "", safe: true });
+    }
     if (r.id === "email") {
       await say("Here's a draft to the shop team - change anything, then send.", 400);
       push({ from: "ollie", kind: "email", order: lastOrder.current });
@@ -260,7 +264,7 @@ export function ChatApp({ shopId }: { shopId: ShopId }) {
                     <ToolCallCard name={m.tool.name} summary={m.tool.summary} status={m.tool.ok ? "success" : "error"} duration={m.tool.ms} args={m.tool.args} result={m.tool.result} error={m.tool.ok ? undefined : m.tool.result} />
                   </div>
                 ) : m.kind === "outcome" && m.outcome ? (
-                  <OutcomeChip outcome={m.outcome} shop={shop} onProof={() => setProof(m.outcome!)} />
+                  <OutcomeChip outcome={m.outcome} shop={shop} onProof={() => { setProofLink(m.explorer); setProof(m.outcome!); }} />
                 ) : m.kind === "next" && m.next ? (
                   <div className="w-full max-w-[82%]">
                     <SmartRecommendation title="Suggested next step" options={m.next} onAccept={onNext} defaultOpen />
@@ -351,7 +355,7 @@ export function ChatApp({ shopId }: { shopId: ShopId }) {
         </div>
       </footer>
 
-      {proof && <ProofDrawer outcome={proof} shop={shop} onClose={() => setProof(null)} />}
+      {proof && <ProofDrawer outcome={proof} shop={shop} explorer={proofLink} onClose={() => { setProof(null); setProofLink(undefined); }} />}
     </div>
   );
 }
