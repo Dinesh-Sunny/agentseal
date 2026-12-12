@@ -337,7 +337,7 @@ export const SLIDES: Slide[] = [
         }
         right={
           <div className="grid gap-2">
-            {["Signature matches the sealed key", "Key on the attested-key record", "Policy was public and live", "Nonce used once", "Input hash present", "Answers the 7 forensics questions", "Proof on Solana"].map((c, i) => (
+            {["Signature matches the sealed key", "Key on the attested-key record", "Policy was public when signed", "Nonce used once", "Input hash present", "Answers the 7 forensics questions", "Proof on Solana"].map((c, i) => (
               <R key={c} i={i + 2}>
                 <div className="flex items-center gap-3 rounded-2xl bg-white px-4 py-3 shadow-sm">
                   <span className="grid size-6 place-items-center rounded-full text-xs font-bold text-white" style={{ background: C.good }}>✓</span>

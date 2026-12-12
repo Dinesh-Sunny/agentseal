@@ -93,7 +93,7 @@ export function OutcomeChip({ outcome, shop, onProof }: { outcome: Outcome; shop
 const CHECKS = [
   "Signature matches the sealed key",
   "Key is on the attested-key record",
-  "Policy was public and live",
+  "Policy was public when signed",
   "Nonce used once (no replay)",
   "Input hash present",
   "Answers the 7 forensics questions",

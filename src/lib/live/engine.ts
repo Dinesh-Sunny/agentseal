@@ -100,6 +100,8 @@ interface LiveState {
   policy: typeof basePolicy;
   pending?: PendingChange;
   history: PendingChange[];
+  /** Every policy hash that has been public, so old records still verify after a rule change. */
+  publishedHashes: string[];
   policyHash: string;
   shops: Record<ShopId, ShopState>;
   interactions: Interaction[];
@@ -116,7 +118,7 @@ function freshShop(shop: ShopId): ShopState {
 }
 
 function fresh(): LiveState {
-  return { brain: "claude", chainLive: false, paused: false, signer: createMockSigner(devnetEnabled() ? seedBytes() : undefined), policy: structuredClone(basePolicy), policyHash: sha256(JSON.stringify(basePolicy)), shops: { nook: freshShop("nook"), ledge: freshShop("ledge") }, interactions: [], seq: {}, history: [] };
+  return { brain: "claude", chainLive: false, paused: false, signer: createMockSigner(devnetEnabled() ? seedBytes() : undefined), policy: structuredClone(basePolicy), policyHash: sha256(JSON.stringify(basePolicy)), shops: { nook: freshShop("nook"), ledge: freshShop("ledge") }, interactions: [], seq: {}, history: [], publishedHashes: [] };
 }
 
 const g = globalThis as unknown as { __live?: LiveState };
@@ -391,13 +393,14 @@ export function verify(recordId: string) {
   const s = live();
   const r = s.shops.ledge.records.get(recordId);
   if (!r) return [{ label: "Record exists", ok: false }];
-  const { signature, tx, interactionId, amount, payee, balanceBefore, balanceAfter, ...body } = r;
-  void [tx, interactionId, amount, payee, balanceBefore, balanceAfter];
+  // Only the signed body is checked: chain receipts and balances are added after signing.
+  const { signature, tx, devnet, interactionId, amount, payee, balanceBefore, balanceAfter, ...body } = r;
+  void [tx, devnet, interactionId, amount, payee, balanceBefore, balanceAfter];
   const sameNonce = [...s.shops.ledge.records.values()].filter((x) => x.nonce === r.nonce).length;
   return [
     { label: "Signature matches the sealed key", ok: verifySignature(r.signer, JSON.stringify(body), signature) },
     { label: s.registryTx ? "Key on the attested-key record (devnet registry, mock attestation)" : "Key on the attested-key record (mock)", ok: r.signer === s.signer.pubkey },
-    { label: "Policy was public and live", ok: r.policyHash === s.policyHash },
+    { label: "Policy was public when signed", ok: r.policyHash === s.policyHash || s.publishedHashes.includes(r.policyHash) || r.policyHash === sha256(JSON.stringify(basePolicy)) },
     { label: "Nonce used once", ok: sameNonce <= 1 },
     { label: "Input hash present", ok: r.inputHash.length === 64 },
     { label: "Answers the 7 forensics questions", ok: !!r.forensics && Object.values(r.forensics).filter((v) => v !== "" && v !== undefined).length === 7 },
@@ -468,6 +471,7 @@ function applyDue(s: LiveState) {
   if (s.pending && Date.parse(s.pending.effectiveAt) <= Date.now()) {
     s.policy = { ...s.policy, [s.pending.field]: s.pending.to };
     s.policyHash = sha256(JSON.stringify(s.policy));
+    s.publishedHashes.push(s.policyHash);
     s.history.push({ ...s.pending });
     s.pending = undefined;
   }

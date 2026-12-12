@@ -56,7 +56,7 @@ function Proof() {
         <div className="grid content-start gap-5">
           <Card title="Verify a record" hint={id ? `Checking ${id}` : "Pick Verify on any ledger row"}>
             {!id ? (
-              <p className="rounded-2xl bg-[#f6f6f3] p-4 text-sm text-[#6b6a64]">Seven checks, run by anyone: signature, attested key, live policy, nonce, input hash, the 7 forensics answers, on-chain proof.</p>
+              <p className="rounded-2xl bg-[#f6f6f3] p-4 text-sm text-[#6b6a64]">Seven checks, run by anyone: signature, attested key, public policy, nonce, input hash, the 7 forensics answers, on-chain proof.</p>
             ) : busy || !checks ? (
               <div className="py-6"><ThinkingLoader phases={["Fetching record", "Checking signature", "Checking attested key", "Matching policy hash", "Finding it on Solana"]} interval={280} /></div>
             ) : (
