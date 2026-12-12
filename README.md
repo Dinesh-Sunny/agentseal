@@ -14,6 +14,18 @@ AgentSeal sits between the agent and the money:
 
 Built for **ComputeWorks - Track 3: Verifiable AI Agents (Solana)**, London, 12 Dec 2026.
 
+## Track 3 checklist (ComputeWorks - Verifiable AI Agents)
+
+| Track 3 asks for | Where to see it |
+|---|---|
+| An allowed tool call completes | ledge chat: Sam's refund for #1042 is allowed, signed, recorded and paid on devnet in one transaction |
+| An outside action is blocked | ledge chat: Mallory's new-wallet refund (R2), the poisoned review's FREE100 code (R4), anything while the kill switch is on |
+| Each call signed from inside the sandbox | Every decision record is signed by a key generated inside a GCP Confidential VM (AMD SEV-SNP); the app verifies AMD's report signature, the key binding and Google's VM identity first (`tee/`, `src/lib/tee/remote.ts`) |
+| A checker that rejects unpermitted actions | The Guardian (`src/lib/guardian/`) runs outside the model; model output is always tagged untrusted |
+| A record anyone can check on Solana | `agentseal:v1:<record>:<decision>:<sha256(signature)>` memo per decision, key registry memo with the attestation summary, pending rule-change memos. Shop wallet on devnet: https://explorer.solana.com/address/Bdf76fXJbTTTibyMXui6yag91a1p83SjnqTfK2PzMpUs?cluster=devnet |
+
+**Why a GCP Confidential VM rather than the Solana confidential compute sidecar:** the ComputeWorks SolanaKit README (checked today) says the official sidecar only signs Solana transactions that call its verifier, cannot sign an agent's tool calls, AMD Mode B can't be attested end to end yet, and the shared devnet verifier held only expired signer records. So we seal the record-signing key in AMD SEV-SNP hardware directly, verify its attestation ourselves, and publish the attestation summary in the on-chain key registry. Moving to the Solana verifier is a drop-in once an active signer record exists.
+
 ## Try the demo
 
 | Screen | What it shows |
