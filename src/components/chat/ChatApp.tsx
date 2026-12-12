@@ -12,6 +12,11 @@ type Msg = { id: number; from: "you" | "ollie"; text: string; turn?: BotTurn; ou
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+/** The shop opens the chat with a link, so going back returns to the exact shop page. */
+function backToShop() {
+  if (window.history.length > 1) window.history.back();
+}
+
 export function ChatApp({ shopId }: { shopId: ShopId }) {
   const shop = SHOPS[shopId];
   const [msgs, setMsgs] = useState<Msg[]>([]);
@@ -58,7 +63,7 @@ export function ChatApp({ shopId }: { shopId: ShopId }) {
   return (
     <div className="flex h-dvh flex-col bg-[#efeeea] text-[#1b1b1a]">
       <header className="flex items-center gap-3 px-5 py-4 sm:px-8">
-        <a href="#" className="text-[24px] font-semibold tracking-[-0.06em]">{shop.name}</a>
+        <button onClick={backToShop} className="text-[24px] font-semibold tracking-[-0.06em]">{shop.name}</button>
         <span className="h-5 w-px bg-neutral-300" />
         <div className="flex items-center gap-2.5">
           <div className="relative grid h-9 w-9 place-items-center rounded-full text-[13px] font-semibold text-white" style={{ background: shop.accent }}>
@@ -75,7 +80,7 @@ export function ChatApp({ shopId }: { shopId: ShopId }) {
             <Padlock color={shop.accent} /> Verified by SealedAgent
           </button>
         )}
-        <a href="#" aria-label="Close chat" className="ml-auto grid h-10 w-10 place-items-center rounded-full bg-white text-lg text-neutral-500 hover:text-neutral-900">×</a>
+        <button onClick={backToShop} aria-label="Close chat" className="ml-auto grid h-10 w-10 place-items-center rounded-full bg-white text-lg text-neutral-500 hover:text-neutral-900">×</button>
       </header>
 
       <main className="min-h-0 flex-1 overflow-y-auto px-4 sm:px-8">
