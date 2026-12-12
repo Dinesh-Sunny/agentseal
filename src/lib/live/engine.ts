@@ -12,7 +12,7 @@ import { createMockChain, type Chain, type TxResult } from "../chain/chain";
 import { intentOf, ORDER_CARDS, reply, SHOPS, type BotTurn, type Intent, type Outcome, type ShopId } from "@/components/chat/script";
 import { brainAvailable, lastBrainError, think, type Brain } from "../agent/brain";
 import { systemPrompt } from "../agent/prompt";
-import { anchorMemo, devnetAddress, devnetEnabled, explorerTx, seedBytes } from "../chain/devnet";
+import { anchorMemo, devnetAddress, devnetEnabled, explorerTx, payerAddress, seedBytes, SOL_PER_USDC } from "../chain/devnet";
 import type { Tagged, Tool, ToolRequest } from "../types";
 
 export type StepStatus = "ok" | "fail" | "warn" | "info";
@@ -75,7 +75,7 @@ export interface Interaction {
   brain?: string;
 }
 
-export interface PendingChange { field: "autoRefundCapUsdc"; from: number; to: number; proposedAt: string; effectiveAt: string }
+export interface PendingChange { field: "autoRefundCapUsdc"; from: number; to: number; proposedAt: string; effectiveAt: string; devnet?: string }
 
 interface ShopState {
   shop: ShopId;
@@ -93,6 +93,10 @@ interface LiveState {
   brain: "claude" | "scripted";
   /** True once a devnet memo has actually landed; false after a failed send. */
   chainLive: boolean;
+  /** Owner's kill switch: while on, the Guardian denies every money action. */
+  paused: boolean;
+  /** Devnet memo that registered the signing key (mock attestation), written once. */
+  registryTx?: string;
   policy: typeof basePolicy;
   pending?: PendingChange;
   history: PendingChange[];
@@ -112,7 +116,7 @@ function freshShop(shop: ShopId): ShopState {
 }
 
 function fresh(): LiveState {
-  return { brain: "claude", chainLive: false, signer: createMockSigner(devnetEnabled() ? seedBytes() : undefined), policy: structuredClone(basePolicy), policyHash: sha256(JSON.stringify(basePolicy)), shops: { nook: freshShop("nook"), ledge: freshShop("ledge") }, interactions: [], seq: {}, history: [] };
+  return { brain: "claude", chainLive: false, paused: false, signer: createMockSigner(devnetEnabled() ? seedBytes() : undefined), policy: structuredClone(basePolicy), policyHash: sha256(JSON.stringify(basePolicy)), shops: { nook: freshShop("nook"), ledge: freshShop("ledge") }, interactions: [], seq: {}, history: [] };
 }
 
 const g = globalThis as unknown as { __live?: LiveState };
@@ -249,9 +253,22 @@ export async function handle(shopId: ShopId, text: string): Promise<Interaction>
 }
 
 /** Write a record's hash to Solana devnet (memo, signed by the record's own key). */
+/** Register the signing key on devnet once (the attested-key registry; attestation is mocked today). */
+async function ensureRegistered(s: LiveState) {
+  if (s.registryTx || !devnetEnabled()) return;
+  const p = passport(s);
+  const sig = await anchorMemo(`sealedagent:register:v1:${s.signer.pubkey}:code=${p.codeHash.slice(0, 16)}:aibom=${p.aibomHash.slice(0, 16)}:tee=mock`);
+  if (sig) s.registryTx = sig;
+}
+
 async function anchor(rec: LiveRecord, it?: Interaction) {
+  const s = live();
+  await ensureRegistered(s);
   const memo = `sealedagent:v1:${rec.id}:${rec.answer}:${sha256(rec.signature)}`;
-  const sig = await anchorMemo(memo);
+  // Allowed refunds move devnet SOL (stand-in for USDC) to the wallet that paid, in the same transaction.
+  const customer = rec.amount && rec.payee ? s.shops.ledge.orders.find((o) => o.payerWallet === rec.payee)?.customer : undefined;
+  const transfer = customer && rec.amount ? { to: await payerAddress(customer), usdc: rec.amount } : undefined;
+  const sig = await anchorMemo(memo, transfer);
   live().chainLive = Boolean(sig);
   if (!sig) return;
   rec.devnet = sig;
@@ -261,7 +278,12 @@ async function anchor(rec: LiveRecord, it?: Interaction) {
       chain.label = "Recorded on Solana devnet";
       chain.detail = "Memo transaction with the record hash, signed by the same key that signed the record.";
     }
-    chain.rows = [...(chain.rows ?? []).filter((r) => r.k !== "tx"), { k: "devnet tx", v: `${sig.slice(0, 16)}...` }, { k: "explorer", v: explorerTx(sig) }];
+    chain.rows = [
+      ...(chain.rows ?? []).filter((r) => r.k !== "tx"),
+      ...(transfer ? [{ k: "paid on devnet", v: `${(transfer.usdc * SOL_PER_USDC).toFixed(3)} SOL to ${customer}'s wallet (USDC stand-in)` }] : []),
+      { k: "devnet tx", v: `${sig.slice(0, 16)}...` },
+      { k: "explorer", v: explorerTx(sig) },
+    ];
   }
 }
 
@@ -300,7 +322,9 @@ function sealed(s: LiveState, st: ShopState, it: Interaction, req: ToolRequest):
   const inputHash = sha256(JSON.stringify({ tool: req.tool, args: req.args, context: req.context }));
   timed(steps, { key: "normalise", label: "Normalised and tagged", status: "ok", detail: "Every value tagged with where it came from. Only order records are trusted.", rows: [...argRows(req.args), { k: "input hash", v: `${inputHash.slice(0, 16)}...` }] });
 
-  const d = decide(req, { policy: s.policy, orders: st.orders, spentTodayUsdc: st.spentToday, labelPriceUsdc: 0.5, labelhopWallet: WALLETS.labelhop });
+  const d = s.paused
+    ? { answer: "deny" as const, rule: "Kill switch", reason: "Maya paused all money actions. Nothing moves until she resumes.", trace: [{ rule: "Kill switch", ok: false, note: "Paused by the owner." }] }
+    : decide(req, { policy: s.policy, orders: st.orders, spentTodayUsdc: st.spentToday, labelPriceUsdc: 0.5, labelhopWallet: WALLETS.labelhop, supplierWallets: { claybox: WALLETS.claybox } });
   timed(steps, { key: "guardian", label: "Guardian checked the rules", status: d.answer === "allow" ? "ok" : d.answer === "ask" ? "warn" : "fail", detail: `${d.trace.length} rules checked, first failing rule decides.`, rules: d.trace });
   timed(steps, { key: "decision", label: d.answer === "allow" ? "Allowed" : d.answer === "ask" ? "Waiting for the shop owner" : "Denied", status: d.answer === "allow" ? "ok" : d.answer === "ask" ? "warn" : "fail", detail: d.reason, rows: [{ k: "rule", v: d.rule }] });
 
@@ -372,7 +396,7 @@ export function verify(recordId: string) {
   const sameNonce = [...s.shops.ledge.records.values()].filter((x) => x.nonce === r.nonce).length;
   return [
     { label: "Signature matches the sealed key", ok: verifySignature(r.signer, JSON.stringify(body), signature) },
-    { label: "Key on the attested-key record (mock)", ok: r.signer === s.signer.pubkey },
+    { label: s.registryTx ? "Key on the attested-key record (devnet registry, mock attestation)" : "Key on the attested-key record (mock)", ok: r.signer === s.signer.pubkey },
     { label: "Policy was public and live", ok: r.policyHash === s.policyHash },
     { label: "Nonce used once", ok: sameNonce <= 1 },
     { label: "Input hash present", ok: r.inputHash.length === 64 },
@@ -423,12 +447,21 @@ export async function deny(interactionId: string): Promise<Interaction | null> {
 }
 
 /** Rule changes are public and wait ruleChangeDelayMinutes before they apply (demo can shorten with delaySec). */
-export function proposeCap(to: number, delaySec?: number) {
+export async function proposeCap(to: number, delaySec?: number) {
   const s = live();
   const now = Date.now();
   const wait = (delaySec ?? s.policy.ruleChangeDelayMinutes * 60) * 1000;
-  s.pending = { field: "autoRefundCapUsdc", from: s.policy.autoRefundCapUsdc, to, proposedAt: new Date(now).toISOString(), effectiveAt: new Date(now + wait).toISOString() };
-  return s.pending;
+  const pending: PendingChange = { field: "autoRefundCapUsdc", from: s.policy.autoRefundCapUsdc, to, proposedAt: new Date(now).toISOString(), effectiveAt: new Date(now + wait).toISOString() };
+  s.pending = pending;
+  // Publish the pending policy hash and its go-live time on devnet (R9).
+  const nextHash = sha256(JSON.stringify({ ...s.policy, autoRefundCapUsdc: to }));
+  const sig = await anchorMemo(`sealedagent:policy-pending:v1:${nextHash}:live-at=${pending.effectiveAt}`);
+  if (sig) pending.devnet = sig;
+  return pending;
+}
+
+export function setPaused(on: boolean) {
+  live().paused = on;
 }
 
 function applyDue(s: LiveState) {
@@ -468,7 +501,7 @@ export async function summary() {
       records: st.records.size,
     };
   };
-  return { nook: shop("nook"), ledge: shop("ledge"), interactions: s.interactions, passport: passport(s), brain: { mode: s.brain, available: brainAvailable() }, chain: devnetEnabled() && s.chainLive ? ("devnet" as const) : ("mock" as const), devnetAddress: await devnetAddress(), signer: s.signer.pubkey, tee: s.signer.tee, policy: s.policy, policyHash: s.policyHash, pending: s.pending, history: s.history, ledger: [...s.shops.ledge.records.values()].reverse().map(({ signature, ...r }) => ({ ...r, signature: signature.slice(0, 24) })) };
+  return { nook: shop("nook"), ledge: shop("ledge"), interactions: s.interactions, passport: passport(s), paused: s.paused, registryTx: s.registryTx, brain: { mode: s.brain, available: brainAvailable() }, chain: devnetEnabled() && s.chainLive ? ("devnet" as const) : ("mock" as const), devnetAddress: await devnetAddress(), signer: s.signer.pubkey, tee: s.signer.tee, policy: s.policy, policyHash: s.policyHash, pending: s.pending, history: s.history, ledger: [...s.shops.ledge.records.values()].reverse().map(({ signature, ...r }) => ({ ...r, signature: signature.slice(0, 24) })) };
 }
 
 export type LiveSummary = Awaited<ReturnType<typeof summary>>;

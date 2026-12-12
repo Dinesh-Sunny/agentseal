@@ -9,7 +9,7 @@ SealedAgent sits between the agent and the money:
 1. **The agent can only ask.** Ollie (the shop agent, a real Claude model) turns a chat into a tool request. Every value is tagged with where it came from (`chat`, `review`, `record`...).
 2. **Public rules decide.** The Guardian checks rules R1-R9 in order: allow, deny or ask the owner (OWASP agent-control actions).
 3. **A sealed key signs.** Every decision becomes a signed record (Ed25519). The key is meant to live in a TEE (Solana Confidential Compute); today it is a clearly labelled mock.
-4. **Solana records it.** The record hash is written to Solana devnet with the Memo program, paid and signed by the same key - so the on-chain signer is the record signer.
+4. **Solana records it.** The record hash is written to Solana devnet with the Memo program, paid and signed by the same key - so the on-chain signer is the record signer. Allowed refunds pay the customer on devnet in the same transaction (devnet SOL stands in for USDC), the key is registered on-chain once, and pending rule changes are published before they go live.
 5. **Anyone can verify.** Seven checks anyone can run (including the 7 forensics answers), plus an Agent Passport (`verifyAgent()`) other apps can call before trusting the agent.
 
 Built for **ComputeWorks - Track 3: Verifiable AI Agents (Solana)**, London, 12 Dec 2026.
@@ -54,6 +54,14 @@ npx vercel deploy --prod
 
 On Vercel, Ollie can also use Vercel AI Gateway through OIDC without an Anthropic key.
 
+## Agent Passport
+
+```bash
+curl -s -X POST http://localhost:3000/api/agent -H 'content-type: application/json' -d '{"action":"verifyAgent"}'
+```
+
+Returns `sealed`, signer key, code hash (mock attestation), policy hash, record and denial counts, AIBOM hash and the devnet registry transaction.
+
 ## How Ollie thinks
 
 - **Router:** TypeSafe **Jev** (fast judgment model, ~0.1-0.5 s) labels each message - what it wants, whether it could move money, whether it looks like an injection. Money or tricky messages go to **Claude Sonnet 5.5**, everyday ones to **Claude Haiku 5.5**. Jev only routes; it never decides money.
@@ -78,11 +86,12 @@ Agent-control actions follow OWASP ACS: **allow / deny / ask / modify**. Each re
 
 | Real | Mocked (swappable behind an interface) |
 |---|---|
-| Claude planning Ollie's actions (Anthropic API or AI Gateway) | TEE: `Signer` interface, Confidential Compute sidecar next |
-| Jev routing (TypeSafe) | Shop balances in USDC (in-memory ledger) |
+| Claude planning Ollie's actions (Anthropic API or AI Gateway) | TEE and attestation: `Signer` interface, Confidential Compute sidecar next |
+| Jev routing (TypeSafe) | USDC: devnet SOL stands in (1 USDC = 0.001 SOL) |
 | Guardian rules R1-R9 with full rule trace | |
 | Ed25519 signed records + 7-check verifier | |
-| Solana devnet memo per record (when the wallet is funded) | |
+| Solana devnet record per decision, refunds paid in devnet SOL, key registry memo, pending-policy memo | |
+| Owner kill switch (denies every money action, still signed) | |
 | Public, delayed rule changes | |
 
 ## Code map

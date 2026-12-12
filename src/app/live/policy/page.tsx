@@ -35,6 +35,19 @@ export default function Policy() {
           <AutonomyDial key={s.policy.autoRefundCapUsdc} cap={s.policy.autoRefundCapUsdc} pending={p?.to} onPropose={(cap) => act({ action: "propose", cap, delaySec: 30 })} />
         </Card>
         <div className="grid content-start gap-5">
+          <Card title="Kill switch" hint="Stops every money action at once. Each blocked request is still signed and recorded.">
+            <div className="flex items-center gap-4">
+              <div className="min-w-0 flex-1 text-sm">
+                {s.paused ? <span className="font-semibold text-[#a32020]">Paused - Ollie can talk, but no money moves.</span> : <span className="text-[#55544f]">Running - the rules below decide every request.</span>}
+              </div>
+              <button
+                onClick={() => act({ action: "pause", on: !s.paused })}
+                className={`rounded-full px-4 py-2 text-sm font-semibold text-white transition ${s.paused ? "bg-[#1f8a63] hover:bg-[#18704f]" : "bg-[#dc3c3d] hover:bg-[#c23233]"}`}
+              >
+                {s.paused ? "Resume" : "Pause all money actions"}
+              </button>
+            </div>
+          </Card>
           <Card title="Rule changes" hint="Public and delayed: 24 h in production, 30 s on stage. The new policy hash is announced first.">
             <ol className="relative grid gap-4 border-l border-[#e6e5df] pl-5">
               {p && (
@@ -44,6 +57,7 @@ export default function Policy() {
                   <div className="text-xs text-[#6b6a64]">auto-refund cap {p.from} → {p.to} USDC · applies in {left}s</div>
                   <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[#ecebe6]"><div className="h-full rounded-full transition-[width] duration-500" style={{ width: `${100 - (left / total) * 100}%`, background: C.warn }} /></div>
                   <p className="mt-1 text-[11px] text-[#9a9992]">Anyone watching can see this coming - an attacker who steals the owner login can&apos;t quietly raise the limits.</p>
+                  {p.devnet && <a href={`https://explorer.solana.com/tx/${p.devnet}?cluster=devnet`} target="_blank" rel="noreferrer" className="mt-1 inline-block text-[11px] font-semibold text-[#257de0] hover:underline">Pending policy hash on Solana devnet ↗</a>}
                 </li>
               )}
               {[...s.history].reverse().map((h) => (

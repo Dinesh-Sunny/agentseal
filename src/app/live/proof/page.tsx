@@ -104,6 +104,10 @@ function Proof() {
               <dt className="text-[#6b6a64]">Signed records</dt><dd className="text-right tabular-nums">{s.ledge.records}</dd>
               <dt className="text-[#6b6a64]">Denials</dt><dd className="text-right tabular-nums">{s.passport.denials}</dd>
             </dl>
+            {s.registryTx && (
+              <a href={`https://explorer.solana.com/tx/${s.registryTx}?cluster=devnet`} target="_blank" rel="noreferrer" className="mt-2 block text-xs font-semibold text-[#257de0] hover:underline">Key registered on Solana devnet ↗</a>
+            )}
+            <PassportTry />
             <p className="mt-3 rounded-2xl border border-dashed border-[#dcdbd5] p-3 text-xs text-[#6b6a64]">nook has no passport - no app can check what its agent will do.</p>
           </Card>
         </div>
@@ -150,5 +154,18 @@ function WalletCard() {
         <a href="https://faucet.solana.com" target="_blank" rel="noreferrer" className="mt-2 block rounded-full bg-[#1a1a1a] py-2 text-center text-xs font-semibold text-white">Fund it at faucet.solana.com ↗</a>
       )}
     </Card>
+  );
+}
+
+/** Calls verifyAgent() the way another app would and shows the raw answer. */
+function PassportTry() {
+  const [res, setRes] = useState<string | null>(null);
+  return (
+    <div className="mt-3">
+      <button onClick={() => agent<Record<string, unknown>>({ action: "verifyAgent" }).then((r) => setRes(JSON.stringify(r, null, 2)))} className="w-full rounded-full bg-[#1a1a1a] py-2 text-xs font-semibold text-white hover:bg-black">
+        Call verifyAgent() as another app
+      </button>
+      {res && <pre className="mt-2 max-h-56 overflow-auto rounded-xl bg-[#1a1a1a] p-3 text-[10px] leading-relaxed text-[#e8e7e2]">{res}</pre>}
+    </div>
   );
 }

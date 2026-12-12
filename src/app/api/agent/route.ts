@@ -2,7 +2,7 @@
 
 import { z } from "zod";
 import { devnetAddress, devnetBalance } from "@/lib/chain/devnet";
-import { approve, deny, handle, live, proposeCap, resetLive, setBrain, summary, verify } from "@/lib/live/engine";
+import { approve, deny, handle, live, proposeCap, resetLive, setBrain, setPaused, summary, verify } from "@/lib/live/engine";
 
 const Body = z.discriminatedUnion("action", [
   z.object({ action: z.literal("send"), shop: z.enum(["nook", "ledge"]), text: z.string().min(1).max(500) }),
@@ -15,6 +15,8 @@ const Body = z.discriminatedUnion("action", [
   z.object({ action: z.literal("brain"), mode: z.enum(["claude", "scripted"]) }),
   z.object({ action: z.literal("verify"), recordId: z.string() }),
   z.object({ action: z.literal("wallet") }),
+  z.object({ action: z.literal("pause"), on: z.boolean() }),
+  z.object({ action: z.literal("verifyAgent") }),
 ]);
 
 export async function POST(request: Request) {
@@ -35,10 +37,18 @@ export async function POST(request: Request) {
       return it ? Response.json({ ok: true, interaction: it }) : Response.json({ ok: false, reason: "Nothing waiting with that id." });
     }
     case "propose":
-      return Response.json({ ok: true, pending: proposeCap(b.cap, b.delaySec) });
+      return Response.json({ ok: true, pending: await proposeCap(b.cap, b.delaySec) });
     case "status": {
       const it = live().interactions.find((x) => x.id === b.interactionId);
       return it ? Response.json({ ok: true, interaction: it }) : Response.json({ ok: false, reason: "Not found." });
+    }
+    case "pause":
+      setPaused(b.on);
+      return Response.json({ ok: true });
+    case "verifyAgent": {
+      // The Agent Passport: what another app checks before trusting Ollie.
+      const s = await summary();
+      return Response.json({ ok: true, agent: "ollie@ledge", signer: s.signer, sealed: s.passport.sealed, tee: s.tee, codeHash: s.passport.codeHash, policyHash: s.policyHash, records: s.ledge.records, denials: s.passport.denials, aibomHash: s.passport.aibomHash, registryTx: s.registryTx ?? null, devnetWallet: s.devnetAddress });
     }
     case "wallet":
       return Response.json({ ok: true, address: await devnetAddress(), balance: await devnetBalance() });

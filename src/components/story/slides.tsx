@@ -288,7 +288,7 @@ export const SLIDES: Slide[] = [
     id: "scene-rules",
     chapter: "Demo",
     title: "Scene 5 - rules can't change quietly",
-    notes: "What if someone steals Maya's login and raises the limits? Rule changes are public and delayed - 24 hours in production, 30 seconds here. Anyone watching sees it coming. Propose Full auto on the Policy page and show the countdown.",
+    notes: "What if someone steals Maya's login and raises the limits? Rule changes are public and delayed - 24 hours in production, 30 seconds here. Anyone watching sees it coming - the pending policy hash goes on Solana first. Propose Full auto on the Policy page and show the countdown. And if anything looks wrong, Maya has a kill switch that stops every money action at once.",
     body: (s) => (
       <Split
         left={
@@ -413,9 +413,9 @@ export const SLIDES: Slide[] = [
         </div>
         <div className="grid gap-4 md:grid-cols-3">
           {[
-            ["Real now", C.good, ["Claude plans Ollie's actions (Haiku / Sonnet 5.5)", "Jev routes each message (TypeSafe)", "Guardian rules R1 - R9, rule trace", "Ed25519 signed records + 7-check verifier", "Solana devnet memo per record", "Public, delayed rule changes"]],
-            ["Mocked, swappable", "#b45309", ["TEE signer (Signer interface)", "USDC balances (in-memory ledger)"]],
-            ["Next", "#257de0", ["Solana Confidential Compute TEE", "Real devnet USDC refunds", "verifyAgent() SDK for other apps", "OWASP FinBot attack suite in CI"]],
+            ["Real now", C.good, ["Claude plans Ollie's actions (Haiku / Sonnet 5.5)", "Jev routes each message (TypeSafe)", "Guardian rules R1 - R9, rule trace", "Ed25519 signed records + 7-check verifier", "Solana devnet record per decision + key registry", "Refunds paid on devnet (SOL stands in for USDC)", "Public, delayed rule changes + kill switch"]],
+            ["Mocked, swappable", "#b45309", ["TEE signer and attestation (Signer interface)", "USDC: devnet SOL stands in"]],
+            ["Next", "#257de0", ["Solana Confidential Compute TEE", "Devnet USDC instead of SOL", "verifyAgent() npm SDK", "OWASP FinBot attack suite in CI"]],
           ].map(([h, c, items], i) => (
             <R key={h as string} i={i + 2}>
               <div className="h-full rounded-[28px] bg-white p-6 shadow-sm">

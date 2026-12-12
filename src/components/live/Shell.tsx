@@ -57,6 +57,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           <nav className="flex gap-1 lg:hidden">
             {NAV.map((n) => <Link key={n.href} href={n.href} className={`rounded-full px-2.5 py-1 text-xs ${active(n.href) ? "bg-white" : ""}`}>{n.label}</Link>)}
           </nav>
+          {s?.paused && <a href="/live/policy" className="rounded-full bg-[#dc3c3d] px-2.5 py-1 text-xs font-semibold text-white">Money actions paused</a>}
           <div className="ml-auto flex gap-2 text-xs">
             {s && (
               <span className="flex items-center gap-1 rounded-full bg-white p-0.5 shadow-sm" title={s.brain.available ? "Who plans Ollie's actions" : "No model key set - Ollie uses the script"}>
