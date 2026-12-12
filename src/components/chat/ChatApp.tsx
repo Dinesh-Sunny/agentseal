@@ -57,7 +57,7 @@ function toolOf(it: Live): Tool | undefined {
 function nextSteps(outcome: Outcome | "approved" | "denied", protectedShop: boolean): Recommendation[] {
   const rate: Recommendation = { id: "rate", label: "a quick rating", reason: "Tell the shop how Ollie did - it takes one tap.", signal: 1 };
   const email: Recommendation = { id: "email", label: "an email to the shop", reason: "Ollie drafts the email with your order attached - you review it before it goes.", signal: 2 };
-  const track: Recommendation = { id: "track", label: "refund timing", reason: "Refunds on Solana usually land within a minute.", signal: 3 };
+  const track: Recommendation = { id: "track", label: "refund timing", reason: protectedShop ? "Refunds settle on Solana devnet in seconds." : "Ask when the refund will arrive.", signal: 3 };
   const proof: Recommendation = { id: "proof", label: "the proof on Solana", reason: "Every decision here is signed and recorded on Solana - check it yourself.", signal: 2 };
   if (outcome === "approved") return [track, rate];
   if (outcome === "denied") return [email, rate];
