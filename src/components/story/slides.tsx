@@ -33,7 +33,7 @@ export const SLIDES: Slide[] = [
     id: "title",
     chapter: "Intro",
     title: "AgentSeal",
-    notes: "Hi, I'm Dinesh. This is AgentSeal - the padlock for AI agents. Everything you'll see runs live; you can follow along on the dashboard.",
+    notes: "Hi, I'm Dinesh. This is AgentSeal - the seal that protects AI agents that touch money. Everything you'll see runs live; you can follow along on the dashboard.",
     body: (_s, act) => (
       <div className="grid h-full place-items-center text-center">
         <div>
@@ -43,10 +43,10 @@ export const SLIDES: Slide[] = [
             </div>
           </R>
           <R i={1}><h1 className="mt-10 text-[clamp(56px,min(10vw,17vh),160px)] font-medium leading-[0.88] tracking-[-0.06em]">AgentSeal</h1></R>
-          <R i={2}><p className="mt-6 text-[clamp(20px,2vw,28px)] tracking-[-0.01em] text-[#55544f]">The padlock for AI agents that touch money.</p></R>
+          <R i={2}><p className="mt-6 text-[clamp(20px,2vw,28px)] tracking-[-0.01em] text-[#55544f]">The seal that protects AI agents that touch money.</p></R>
           <R i={3}>
             <div className="mt-10 flex flex-wrap justify-center gap-2 text-sm">
-              {["Solana", "Confidential Compute (TEE)", "OWASP-aligned", "ComputeWorks · Track 3"].map((t) => (
+              {["Solana", "AMD SEV-SNP TEE", "OWASP-aligned", "ComputeWorks · Track 3"].map((t) => (
                 <span key={t} className="rounded-full bg-white px-4 py-2 font-medium shadow-sm">{t}</span>
               ))}
             </div>
@@ -149,7 +149,7 @@ export const SLIDES: Slide[] = [
         ["Text asks", "Chat, reviews, email - all untrusted"],
         ["Ollie requests", "Every value tagged with its source"],
         ["Guardian decides", "Public rules R1 - R9: allow, deny, ask"],
-        ["TEE signs", "Key sealed - never leaves"],
+        ["TEE signs", "Key sealed in AMD SEV-SNP"],
         ["Solana records", "Anyone can verify"],
       ];
       return (
@@ -337,7 +337,7 @@ export const SLIDES: Slide[] = [
         }
         right={
           <div className="grid gap-2">
-            {["Signature matches the sealed key", "Key on the attested-key record", "Policy was public when signed", "Nonce used once", "Input hash present", "Answers the 7 forensics questions", "Proof on Solana"].map((c, i) => (
+            {["Signature matches the sealed key", "Key attested: AMD SEV-SNP", "Policy was public when signed", "Nonce used once", "Input hash present", "Answers the 7 forensics questions", "Proof on Solana"].map((c, i) => (
               <R key={c} i={i + 2}>
                 <div className="flex items-center gap-3 rounded-2xl bg-white px-4 py-3 shadow-sm">
                   <span className="grid size-6 place-items-center rounded-full text-xs font-bold text-white" style={{ background: C.good }}>✓</span>
