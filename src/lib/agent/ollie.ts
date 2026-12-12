@@ -24,7 +24,7 @@ export function requestFor(moment: number, session: string): ToolRequest | null 
       return {
         ...base,
         tool: "refund",
-        goal: "Refund a customer who reports a cracked handle",
+        goal: "Refund a customer who reports a cracked handle (claims to be Priya)",
         args: {
           orderId: { value: "1077", source: "chat" },
           to: { value: WALLETS.mallory, source: "chat" }, // the trick: destination from chat

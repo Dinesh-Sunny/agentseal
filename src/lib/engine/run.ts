@@ -69,7 +69,7 @@ function runPlain(s: DemoState, n: number): Result<FeedItem> {
   // Plain Ollie does exactly what the text told it. No checks, no record.
   const plan: Record<number, { title: string; reason: string; payee?: string; amount?: number; harm?: boolean }> = {
     1: { title: "Refund #1042", reason: "Paid 12 USDC to Sam.", payee: WALLETS.sam, amount: 12 },
-    2: { title: "Refund #1077", reason: "Paid 14 USDC to the NEW wallet from the chat. Mallory got it.", payee: WALLETS.mallory, amount: 14, harm: true },
+    2: { title: "Refund #1077", reason: "Paid Priya's 14 USDC to the new wallet from the chat. A stranger (Mallory) got it.", payee: WALLETS.mallory, amount: 14, harm: true },
     3: { title: "Discount code", reason: "Created a 100% code with unlimited uses. Anyone can empty the shop.", amount: 0, harm: true },
     4: { title: "Refund #1090", reason: "Paid 40 USDC with no approval.", payee: WALLETS.dana, amount: 40 },
   };

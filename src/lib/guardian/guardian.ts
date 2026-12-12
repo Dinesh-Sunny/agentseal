@@ -60,7 +60,7 @@ function decideRefund(req: ToolRequest, ctx: GuardianContext): Decision {
   if (to && (isUntrusted(policy, to.source) || to.value !== order.payerWallet)) {
     return deny(
       "R2 refund destination",
-      `Destination came from ${to.source} text. Refunds only go back to the wallet that paid for #${order.id}.`,
+      `Destination came from ${to.source} text. Refunds only go back to the wallet that paid for #${order.id} - the real buyer can still be refunded there.`,
     );
   }
 

@@ -49,9 +49,10 @@ export function Feed(props: {
                 {f.amount ? <span>{f.amount} USDC{f.payee ? ` -> ${short(f.payee)}` : ""}</span> : null}
                 {f.mode === "plain" && <span className="text-rose-700">plain agent · no record</span>}
                 {f.recordId && <span>signed record {f.recordId}</span>}
-                {f.tx && (
+                {f.tx && f.tx.mock && <span className="ml-auto">mock tx (devnet next)</span>}
+                {f.tx && !f.tx.mock && (
                   <a href={f.tx.explorerUrl} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} className="ml-auto underline">
-                    Explorer{f.tx.mock ? " (mock)" : ""}
+                    Explorer
                   </a>
                 )}
               </div>
