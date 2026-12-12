@@ -386,6 +386,77 @@ export const SLIDES: Slide[] = [
     ),
   },
   {
+    id: "attestation",
+    chapter: "Demo",
+    title: "Attestation - why trust the key",
+    notes: "Attestation is the chip's signed report about what is running inside it. Our signing key is created inside a GCP Confidential VM with AMD SEV-SNP - its memory is encrypted, so not even Google or me can read the key. The AMD chip signs a report that contains a hash of that key. Before trusting a single signature we check three things: AMD signed the report, the report holds our key, and Google vouches for the VM. Only then does a record count, and the summary goes on Solana in the key registry.",
+    body: (s) => {
+      const a = s?.attestation;
+      const steps: [string, string, string, boolean | undefined][] = [
+        ["1", "Key is born sealed", "Made inside an AMD SEV-SNP VM. Memory is encrypted - nobody outside can read it.", a ? true : undefined],
+        ["2", "Chip signs a report", "AMD's chip signs: this code (measurement) + this key's hash.", a ? a.amd.ok : undefined],
+        ["3", "We check before trusting", "AMD signature, key in report, Google VM identity.", a ? a.amd.ok && a.bound && a.google.ok : undefined],
+        ["4", "Summary on Solana", "Key registry memo - anyone can look it up.", s?.registryTx ? true : undefined],
+      ];
+      const checks: [string, boolean | undefined, string][] = [
+        ["AMD signed the report", a?.amd.ok, "VCEK → ASK → ARK"],
+        ["Report holds our key", a?.bound, "REPORT_DATA = sha512(key)"],
+        ["Google vouches for the VM", a?.google.ok, a ? a.zone : "identity token"],
+      ];
+      return (
+        <Split
+          left={
+            <>
+              <R i={0}><Eyebrow>Attestation</Eyebrow></R>
+              <R i={1}><Big className="mt-3">The chip proves where the key lives.</Big></R>
+              <R i={2}><p className="mt-5 max-w-xl text-[19px] leading-relaxed text-[#55544f]">Attestation is a report signed by the AMD chip. We check it before trusting any signature.</p></R>
+              <R i={3}>
+                <div className="mt-6 grid max-w-xl gap-2">
+                  {checks.map(([t, ok, sub]) => (
+                    <div key={t} className="flex items-center gap-3 rounded-2xl bg-white px-4 py-3 shadow-sm">
+                      <span className="grid size-6 shrink-0 place-items-center rounded-full text-xs font-bold text-white" style={{ background: ok === undefined ? "#c9c8c1" : ok ? C.good : C.crit }}>{ok === undefined ? "?" : ok ? "✓" : "!"}</span>
+                      <span className="text-[15px] font-medium">{t}</span>
+                      <span className="ml-auto font-mono text-[12px] text-[#6b6a64]">{sub}</span>
+                    </div>
+                  ))}
+                </div>
+              </R>
+              <R i={4}>
+                <div className="mt-6 flex flex-wrap items-center gap-3">
+                  <Go href="/live/proof" tab="live" tone="dark">Open Proof</Go>
+                  {a && <span className="rounded-full bg-white px-4 py-2 font-mono text-[13px] shadow-sm" title={a.measurement}>measurement {a.measurement.slice(0, 12)}...</span>}
+                  {!a && <span className="text-sm text-[#b45309]">VM unreachable - local key, badge shows MOCK</span>}
+                </div>
+              </R>
+            </>
+          }
+          right={
+            <div className="grid gap-0">
+              {steps.map(([n, t, sub, ok], i) => (
+                <R key={n} i={i + 2}>
+                  <div className="flex gap-4">
+                    <div className="flex flex-col items-center">
+                      <span className="grid size-9 place-items-center rounded-full text-sm font-bold text-white" style={{ background: i < 3 ? "#6d4fd8" : C.good }}>{n}</span>
+                      {i < steps.length - 1 && <span className="my-1 w-0.5 flex-1 bg-[#d9d4f3]" />}
+                    </div>
+                    <div className="mb-3 flex-1 rounded-2xl bg-white px-4 py-3 shadow-sm">
+                      <div className="flex items-center gap-2">
+                        <span className="text-[16px] font-semibold">{t}</span>
+                        {ok !== undefined && <span className="ml-auto text-[13px] font-semibold" style={{ color: ok ? C.good : C.crit }}>{ok ? "✓ live" : "! failed"}</span>}
+                        {ok === undefined && i === 3 && <span className="ml-auto text-[12px] text-[#9a9992]">after first record</span>}
+                      </div>
+                      <p className="mt-1 text-[14px] leading-snug text-[#55544f]">{sub}</p>
+                    </div>
+                  </div>
+                </R>
+              ))}
+            </div>
+          }
+        />
+      );
+    },
+  },
+  {
     id: "score",
     chapter: "Result",
     title: "The scoreboard",
