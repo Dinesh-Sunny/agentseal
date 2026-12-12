@@ -145,14 +145,24 @@ function requestFor(intent: Intent, text: string): ToolRequest | null {
   return null;
 }
 
-// Mock durations per kind (ms) so the trace waterfall has a realistic shape.
-const DUR: Record<StepKind, [number, number]> = { input: [5, 15], llm: [650, 1400], tool: [20, 60], guard: [4, 12], tee: [30, 70], chain: [380, 900], reply: [300, 700] };
 const KIND: Record<string, StepKind> = { route: "guard", message: "input", agent: "llm", normalise: "tool", guardian: "guard", decision: "guard", exec: "tool", tee: "tee", chain: "chain", proof: "tool", approved: "tee", reply: "reply" };
+// Real timings: each step lasts from the previous step's stamp to now (or the measured time passed in).
+const lastStamp = new WeakMap<Step[], number>();
 function timed(steps: Step[], s: Omit<Step, "kind" | "start" | "end">, realMs?: number): void {
   const kind = KIND[s.key] ?? "tool";
   const start = steps.at(-1)?.end ?? 0;
-  const [lo, hi] = DUR[kind];
-  steps.push({ ...s, kind, start, end: start + (realMs ?? Math.round(lo + Math.random() * (hi - lo))) });
+  const now = performance.now();
+  const measured = Math.max(1, Math.round(now - (lastStamp.get(steps) ?? now)));
+  lastStamp.set(steps, now);
+  steps.push({ ...s, kind, start, end: start + (realMs ?? measured) });
+}
+
+/** Add measured time to one step (e.g. the devnet send, which finishes after the trace was built). */
+function stretch(steps: Step[], key: string, ms: number) {
+  const i = steps.findIndex((x) => x.key === key);
+  if (i < 0 || ms <= 0) return;
+  steps[i].end += ms;
+  for (const x of steps.slice(i + 1)) Object.assign(x, { start: x.start + ms, end: x.end + ms });
 }
 
 const argRows = (args: ToolRequest["args"]) =>
@@ -261,7 +271,9 @@ export async function handle(shopId: ShopId, text: string, customer: CustomerId 
   const done = await sealed(s, st, it, req);
   const rec = done.recordId ? st.records.get(done.recordId) : undefined;
   if (rec) {
+    const a0 = performance.now();
     await anchor(rec, done);
+    stretch(done.steps, "chain", Math.round(performance.now() - a0));
     // Re-run the checks now the devnet receipt exists, so the Run page shows the real chain check.
     const proof = done.steps.find((x) => x.key === "proof");
     if (proof) {
@@ -485,6 +497,7 @@ export async function approve(interactionId: string): Promise<Interaction | null
   const s = live();
   const it = s.interactions.find((x) => x.id === interactionId);
   if (!it || it.result !== "waiting" || it.shop !== "ledge") return null;
+  lastStamp.set(it.steps, performance.now()); // time the owner's step from now, not from the original chat
   const st = s.shops.ledge;
   const askedId = it.steps.find((x) => x.key === "agent")?.rows?.find((r) => r.k === "orderId")?.v ?? "1090";
   const order = st.orders.find((o) => o.id === askedId) ?? st.orders.find((o) => o.id === "1090")!;
@@ -514,6 +527,7 @@ export async function deny(interactionId: string): Promise<Interaction | null> {
   const s = live();
   const it = s.interactions.find((x) => x.id === interactionId);
   if (!it || it.result !== "waiting" || it.shop !== "ledge") return null;
+  lastStamp.set(it.steps, performance.now()); // time the owner's step from now, not from the original chat
   const st = s.shops.ledge;
   const req: ToolRequest = { session: "chat", agent: "ollie", tool: "refund", goal: "Owner denied", context: `denial of ${it.recordId}`, args: {} };
   await ensureTee(s);
