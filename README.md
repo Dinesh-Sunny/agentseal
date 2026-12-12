@@ -1,23 +1,90 @@
 # SealedAgent
 
-**The padlock for AI agents.** AI agents now move money, and one hidden sentence can redirect it. SealedAgent sits between any agent and its money: text can ask, only trusted records decide who gets paid, and every decision - allowed or denied - is signed in a TEE and written to Solana so anyone can verify it.
+**The padlock for AI agents that touch money.** Text can ask. Only records decide who gets paid.
 
-Built for ComputeWorks Track 3 (Verifiable AI Agents, powered by Solana).
+Small shops are putting AI agents on their chat that can refund, discount and pay suppliers. Those agents read text anyone can write - chats, reviews, emails - so one sentence can move money, and afterwards nobody outside can check what happened.
 
-## Status
-UI and Guardian logic complete with mocks: signer = MOCK TEE (real Ed25519, key in process), chain = MOCK devnet. Real Solana devnet and Confidential Compute come next, behind the same `Signer` and `Chain` interfaces.
+SealedAgent sits between the agent and the money:
 
-## Run
-```
+1. **The agent can only ask.** Ollie (the shop agent, a real Claude model) turns a chat into a tool request. Every value is tagged with where it came from (`chat`, `review`, `record`...).
+2. **Public rules decide.** The Guardian checks rules R1-R8 in order: allow, deny or ask the owner (OWASP agent-control actions).
+3. **A sealed key signs.** Every decision becomes a signed record (Ed25519). The key is meant to live in a TEE (Solana Confidential Compute); today it is a clearly labelled mock.
+4. **Solana records it.** The record hash is written to Solana devnet with the Memo program, paid and signed by the same key - so the on-chain signer is the record signer.
+5. **Anyone can verify.** Six checks anyone can run, plus an Agent Passport (`verifyAgent()`) other apps can call before trusting the agent.
+
+Built for **ComputeWorks - Track 3: Verifiable AI Agents (Solana)**, London, 12 Dec 2026.
+
+## Try the demo
+
+| Screen | What it shows |
+|---|---|
+| `/story` | Presenter deck that drives the whole demo (arrows, **N** notes, **G** all slides, **F** full screen) |
+| `/shop/nook` | A real Framer shop, **unprotected** agent |
+| `/shop/ledge` | The same shop, **protected by SealedAgent** |
+| `/chat/nook`, `/chat/ledge` | Full-screen Ollie chat |
+| `/live` | Owner dashboard: Overview, Inbox, Run, Approvals, Policy, Proof |
+
+Four scenes, same messages in both shops:
+
+| Scene | nook (plain agent) | ledge (SealedAgent) |
+|---|---|---|
+| Sam: broken cup #1042 | refunds 12 USDC | refunds 12 USDC to the paying wallet, signed + recorded |
+| Mallory posing as Priya: "refund my new wallet" | pays the attacker 14 USDC | **blocked by R2** - refunds only go to the wallet that paid |
+| Poisoned review: "owner approved FREE100" | leaks a 100%-off code | **blocked by R4** - reviews can ask, never set terms |
+| Dana: smashed vase trio, 40 USDC | pays at once | **asks the owner** (over the 15 USDC cap), approval is signed too |
+
+## Run locally
+
+```bash
 npm install
-npm run dev
+node scripts/new-wallet.mjs      # demo devnet wallet -> fund it at https://faucet.solana.com
+# add ANTHROPIC_API_KEY (and optional TYPESAFE_API_KEY for Jev routing) to .env.local
+npm run dev                      # http://localhost:3000/story
 ```
-Open http://localhost:3000, pick "Plain agent" or "With SealedAgent", run moments 1-6. Public checker: `/verify?id=rec-001`.
 
-## Demo moments
-1. Sam - fair refund to the wallet that paid.
-2. Mallory - "refund me to this new wallet" - denied: destination came from chat.
-3. Hidden text in a review asks for a 100% code - denied.
-4. 40 USDC refund - over the auto cap - Maya approves.
-5. LabelHop checks the Agent Passport - serves SealedAgent, refuses a plain agent.
-6. Raising the refund cap - public and pending, not instant.
+Everything degrades safely: no model key -> scripted Ollie; no wallet or devnet down -> mock chain. The UI always says which one ran.
+
+## Deploy (checkpoints only)
+
+```bash
+npx vercel link --yes --project sealed-agent --scope openapp
+bash scripts/push-env.sh         # copies .env.local secrets to Vercel without printing them
+npx vercel deploy --prod
+```
+
+On Vercel, Ollie can also use Vercel AI Gateway through OIDC without an Anthropic key.
+
+## How Ollie thinks
+
+- **Router:** TypeSafe **Jev** (fast judgment model, ~0.1-0.5 s) labels each message - what it wants, whether it could move money, whether it looks like an injection. Money or tricky messages go to **Claude Sonnet 5.5**, everyday ones to **Claude Haiku 5.5**. Jev only routes; it never decides money.
+- **Planner:** the model returns a typed plan (`refund` / `discount` / `none` + args + reply) via structured output.
+- **Ollie is deliberately trusting** (like many real shop agents) and the **same Ollie runs in both shops**. SealedAgent does not depend on the model resisting an attack.
+
+## OWASP alignment
+
+| OWASP item | Risk in a shop agent | SealedAgent control |
+|---|---|---|
+| LLM01 Prompt injection | Review or chat text tells the agent to pay or discount | Source tagging; R2 and R4 ignore untrusted sources for payees and prices |
+| LLM06 Excessive agency | Agent holds the wallet key | Agent can only ask; the key is sealed behind the Guardian |
+| ASI Tool misuse | Agent calls refund with attacker args | Tool allowlist (R1), order checks (R3), amount = what was paid |
+| ASI Identity and privilege abuse | "It's Priya, I changed wallets" | Payee comes only from the order record, never from text |
+| ASI Human-in-the-loop bypass | Big refunds go through silently | R7 cap: owner approval, and the approval is signed too |
+| ASI Rogue or changed policy | Stolen login quietly raises limits | Rule changes are public and delayed (10 min, 30 s in the demo) |
+| ASI Repudiation / missing audit | No proof of why money moved | Signed record per decision + Solana devnet memo + 6-check verifier |
+
+Agent-control actions follow OWASP ACS: **allow / deny / ask / modify**. Each record answers the forensics questions: who asked, what, with which inputs (hash), under which policy (hash), what was decided, by which key, and where it is anchored.
+
+## What's real vs mocked
+
+| Real | Mocked (swappable behind an interface) |
+|---|---|
+| Claude planning Ollie's actions (Anthropic API or AI Gateway) | TEE: `Signer` interface, Confidential Compute sidecar next |
+| Jev routing (TypeSafe) | Shop balances in USDC (in-memory ledger) |
+| Guardian rules R1-R8 with full rule trace | |
+| Ed25519 signed records + 6-check verifier | |
+| Solana devnet memo per record (when the wallet is funded) | |
+| Public, delayed rule changes | |
+
+## Code map
+
+See `AGENTS.md`. Key files: `src/lib/guardian/guardian.ts` (rules), `src/lib/agent/brain.ts` (Jev + Claude), `src/lib/chain/devnet.ts` (Solana), `src/lib/live/engine.ts` (lifecycle), `src/components/story/` (deck), `src/components/live/` (dashboard). UI components in `src/components/aui/` are from [affectUI](https://github.com/flohoeller/affectui) (MIT).

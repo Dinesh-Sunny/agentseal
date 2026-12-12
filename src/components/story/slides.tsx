@@ -398,18 +398,24 @@ export const SLIDES: Slide[] = [
     id: "real",
     chapter: "Result",
     title: "What's real today",
-    notes: "Being honest about the build: the rules engine, records and Ed25519 signatures are real. The TEE and the chain are mocked behind two interfaces and labelled MOCK everywhere. Next: Solana Confidential Compute on devnet and a real model behind Ollie.",
-    body: () => (
+    notes: "Being honest about the build: Claude plans Ollie's actions, Jev routes them, the rules, signatures and devnet records are real. The TEE is mocked behind one interface and labelled MOCK everywhere. Next: Solana Confidential Compute and real devnet USDC.",
+    body: (s) => (
       <div className="grid h-full content-center gap-[5vh]">
         <div>
           <R i={0}><Eyebrow>Built today</Eyebrow></R>
           <R i={1}><Big className="mt-3">Real where it counts. Mocks clearly labelled.</Big></R>
+          <R i={2}>
+            <div className="mt-4 flex flex-wrap gap-2 text-xs font-semibold">
+              <span className="rounded-full bg-white px-3 py-1.5 shadow-sm">Ollie right now: {s?.brain.available && s.brain.mode === "claude" ? "Claude" : "script"}</span>
+              <span className="rounded-full bg-white px-3 py-1.5 shadow-sm">Chain right now: {s?.chain === "devnet" ? "Solana devnet" : "mock"}</span>
+            </div>
+          </R>
         </div>
         <div className="grid gap-4 md:grid-cols-3">
           {[
-            ["Real now", C.good, ["Guardian rules R1 - R8, rule trace", "Ed25519 signed records", "6-check verifier + Agent Passport", "Public, delayed rule changes", "Two live shops + owner dashboard"]],
-            ["Mocked, swappable", "#b45309", ["TEE signer (Signer interface)", "Solana devnet (Chain interface)", "Ollie's replies (scripted)"]],
-            ["Next", "#257de0", ["Solana Confidential Compute on devnet", "Claude behind Ollie", "verifyAgent() SDK for other apps", "OWASP FinBot attack suite in CI"]],
+            ["Real now", C.good, ["Claude plans Ollie's actions (Haiku / Sonnet 5.5)", "Jev routes each message (TypeSafe)", "Guardian rules R1 - R8, rule trace", "Ed25519 signed records + 6-check verifier", "Solana devnet memo per record", "Public, delayed rule changes"]],
+            ["Mocked, swappable", "#b45309", ["TEE signer (Signer interface)", "USDC balances (in-memory ledger)"]],
+            ["Next", "#257de0", ["Solana Confidential Compute TEE", "Real devnet USDC refunds", "verifyAgent() SDK for other apps", "OWASP FinBot attack suite in CI"]],
           ].map(([h, c, items], i) => (
             <R key={h as string} i={i + 2}>
               <div className="h-full rounded-[28px] bg-white p-6 shadow-sm">
