@@ -57,6 +57,40 @@ export const SLIDES: Slide[] = [
     ),
   },
   {
+    id: "then-now",
+    chapter: "Problem",
+    title: "From chatbots to agents",
+    notes: "Quick story. Ten years ago the shop chatbot couldn't understand you. Then you got a ticket and waited three to five working days. Today the AI agent just does it - the refund is gone before you finish typing. That's great, until someone else does the typing.",
+    body: () => (
+      <div className="grid h-full content-center gap-[4vh]">
+        <div>
+          <R i={0}><Eyebrow>How we got here</Eyebrow></R>
+          <R i={1}><Big className="mt-3">Support bots used to talk. Now AI agents do the work.</Big></R>
+        </div>
+        <div className="grid gap-4 md:grid-cols-3">
+          {[
+            { era: "2015", who: "The FAQ bot", reply: "Sorry, I didn't understand. Did you mean: opening hours?", tag: "Can't help", tone: "#9a9992" },
+            { era: "2020", who: "The ticket desk", reply: "Thanks! Ticket #48213 raised. We'll reply in 3-5 working days.", tag: "Helps eventually", tone: "#b45309" },
+            { era: "2026", who: "The AI agent", reply: "Done - 12 USDC refunded to your wallet.", tag: "Moves money now", tone: C.good },
+          ].map((c, i) => (
+            <R key={c.era} i={i + 2}>
+              <div className="h-full rounded-[28px] bg-white p-5 shadow-sm">
+                <div className="flex items-baseline justify-between">
+                  <span className="text-3xl font-semibold tracking-[-0.04em]">{c.era}</span>
+                  <span className="text-sm font-medium text-[#6b6a64]">{c.who}</span>
+                </div>
+                <div className="mt-4 flex justify-end"><div className="rounded-[18px] rounded-br-md bg-[#1a1a1a] px-3.5 py-2.5 text-[14px] text-white">My cup arrived broken.</div></div>
+                <div className="mt-2 flex"><div className="rounded-[18px] rounded-bl-md bg-[#f3f2ee] px-3.5 py-2.5 text-[14px]">{c.reply}</div></div>
+                <div className="mt-4 inline-flex rounded-full px-3 py-1 text-xs font-semibold text-white" style={{ background: c.tone }}>{c.tag}</div>
+              </div>
+            </R>
+          ))}
+        </div>
+        <R i={5}><p className="text-[clamp(16px,1.4vw,20px)] text-[#55544f]">Great for customers - until the person typing isn&apos;t the customer.</p></R>
+      </div>
+    ),
+  },
+  {
     id: "problem",
     chapter: "Problem",
     title: "Agents now hold the wallet",
