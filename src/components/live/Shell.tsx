@@ -70,8 +70,12 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 ))}
               </span>
             )}
-            <span title={s?.attestation ? `GCP Confidential VM ${s.attestation.instance} (${s.attestation.zone}) · AMD report ${s.attestation.amd.ok ? "verified" : "not verified"}` : s?.teeError ?? "Local mock signer"} className={`rounded-full border px-2.5 py-1 font-medium ${s?.attestation ? "border-[#1f8a63]/30 bg-[#e3f2ea] text-[#1f6d4e]" : "border-black/10 text-[#6b6a64]"}`}>{s?.attestation ? "TEE: AMD SEV-SNP" : "TEE: MOCK"}</span>
-            <span className="rounded-full border border-black/10 px-2.5 py-1 font-medium text-[#6b6a64]">{s?.chain === "devnet" ? "Chain: Solana devnet" : "Chain: MOCK devnet"}</span>
+            <Link href="/live/proof" title={s?.attestation ? `GCP Confidential VM ${s.attestation.instance} (${s.attestation.zone}) · AMD report ${s.attestation.amd.ok ? "verified" : "not verified"}` : s?.teeError ?? "Local mock signer"} className={`rounded-full border px-2.5 py-1 font-medium ${s?.attestation ? "border-[#1f8a63]/30 bg-[#e3f2ea] text-[#1f6d4e]" : "border-black/10 text-[#6b6a64]"} hover:border-black/30`}>{s?.attestation ? "TEE: AMD SEV-SNP" : "TEE: MOCK"}</Link>
+            {s?.chain === "devnet" && s.devnetAddress ? (
+              <a href={`https://explorer.solana.com/address/${s.devnetAddress}?cluster=devnet`} target="_blank" rel="noreferrer" title="Shop wallet on Solana Explorer - every tx it sent" className="rounded-full border border-[#1f8a63]/30 bg-[#e3f2ea] px-2.5 py-1 font-medium text-[#1f6d4e] hover:border-[#1f8a63]/60">Chain: Solana devnet ↗</a>
+            ) : (
+              <span className="rounded-full border border-black/10 px-2.5 py-1 font-medium text-[#6b6a64]">{s?.chain === "devnet" ? "Chain: Solana devnet" : "Chain: MOCK devnet"}</span>
+            )}
           </div>
         </header>
         <main className="mx-auto grid max-w-[1400px] gap-5 px-6 py-6">{children}</main>

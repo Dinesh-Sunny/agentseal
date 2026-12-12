@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { ToolCallCard } from "@/components/aui/tool-call-card";
 import { useLive } from "@/components/live/LiveProvider";
+import { RunProof } from "@/components/live/ChainProof";
 import { Lifecycle } from "@/components/live/Lifecycle";
 import { TraceWaterfall } from "@/components/live/TraceWaterfall";
 import { Card, PageHead, clock } from "@/components/live/ui";
@@ -40,6 +41,7 @@ export default function Run() {
           <Card title="Where the time went" hint="Click a span for details · arrow keys move · Jev and model timings are real, the rest are estimates">
             <TraceWaterfall it={it} />
           </Card>
+          <RunProof s={s} it={it} />
           {toolName && toolName !== "No" && (
             <Card title="What Ollie asked for" hint="The agent can only ask - it never holds the key on ledge">
               <ToolCallCard

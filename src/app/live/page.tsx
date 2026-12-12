@@ -4,6 +4,7 @@
 import Link from "next/link";
 import { useLive } from "@/components/live/LiveProvider";
 import { AttackDonut, BalanceChart, C, OutcomesChart } from "@/components/live/charts";
+import { ChainProof } from "@/components/live/ChainProof";
 import { GuardrailFunnel } from "@/components/live/GuardrailFunnel";
 import { Card, Kpi, PageHead, ResultPill, ShopTag, clock } from "@/components/live/ui";
 import css from "@/components/live/live.module.css";
@@ -24,6 +25,8 @@ export default function Overview() {
         <Link href="/live/approvals"><Kpi label="Waiting for you" value={`${s.ledge.waiting}`} tone={s.ledge.waiting ? "warn" : undefined} sub={`above the ${s.policy.autoRefundCapUsdc} USDC cap`} /></Link>
         <Link href="/live/proof"><Kpi label="Signed records" value={`${s.ledge.records}`} sub="each one on Solana" /></Link>
       </section>
+
+      <ChainProof s={s} />
 
       <section className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
         <Card title="Wallet balance" hint="Every refund moves a line. Watch nook fall when the stranger asks.">
