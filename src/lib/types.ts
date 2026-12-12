@@ -1,4 +1,4 @@
-// Shared shapes. Names match the Architecture tab of the SealedAgent doc.
+// Shared shapes. Names match the Architecture tab of the AgentSeal doc.
 
 /** Where a value came from. Only "record" is trusted. */
 export type Source = "record" | "user" | "chat" | "review" | "email" | "agent";

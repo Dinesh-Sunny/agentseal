@@ -1,4 +1,4 @@
-// Real Solana devnet anchoring. Each signed SealedAgent record's hash is written to devnet with
+// Real Solana devnet anchoring. Each signed AgentSeal record's hash is written to devnet with
 // the Memo program, paid and signed by the same Ed25519 key that signs the record - so the
 // on-chain signer IS the record signer. Turned on by SEALED_SIGNER_SEED (32-byte hex seed of a
 // demo-only devnet wallet). Without it, or when a send fails, the app stays on the mock chain.

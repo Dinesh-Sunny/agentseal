@@ -8,6 +8,7 @@ import { ORDERS, WALLETS, type Order } from "../fixtures";
 import basePolicy from "../guardian/policy.json";
 import { decide, type RuleStep } from "../guardian/guardian";
 import { createMockSigner, sha256, verifySignature, type Signer } from "../tee/signer";
+import { createRemoteSigner, teeConfigured, type RemoteSigner } from "../tee/remote";
 import { createMockChain, type Chain, type TxResult } from "../chain/chain";
 import { intentOf, ORDER_CARDS, reply, SHOPS, type BotTurn, type Intent, type Outcome, type ShopId } from "@/components/chat/script";
 import { brainAvailable, lastBrainError, think, type Brain } from "../agent/brain";
@@ -97,6 +98,8 @@ interface LiveState {
   paused: boolean;
   /** Devnet memo that registered the signing key (mock attestation), written once. */
   registryTx?: string;
+  teeTriedAt?: number;
+  teeError?: string;
   policy: typeof basePolicy;
   pending?: PendingChange;
   history: PendingChange[];
@@ -243,7 +246,7 @@ export async function handle(shopId: ShopId, text: string): Promise<Interaction>
   timed(steps, { key: "agent", label: "Ollie asked for a tool", status: "info", detail: `${req.tool}  -  "${req.goal}"`, rows: [...argRows(req.args), modelRow] }, brain ? brain.ms - brain.route.ms : undefined);
 
   if (!shop.protected) return plain(s, st, it, req);
-  const done = sealed(s, st, it, req);
+  const done = await sealed(s, st, it, req);
   const rec = done.recordId ? st.records.get(done.recordId) : undefined;
   if (rec) await anchor(rec, done);
   if (brain) {
@@ -254,19 +257,33 @@ export async function handle(shopId: ShopId, text: string): Promise<Interaction>
   return done;
 }
 
-/** Write a record's hash to Solana devnet (memo, signed by the record's own key). */
-/** Register the signing key on devnet once (the attested-key registry; attestation is mocked today). */
+/** Use the Confidential VM signer once its attestation checks out; otherwise keep the mock. Retries every 30 s. */
+async function ensureTee(s: LiveState) {
+  if (!teeConfigured() || s.signer.tee === "amd-sev-snp" || Date.now() - (s.teeTriedAt ?? 0) < 30_000) return;
+  s.teeTriedAt = Date.now();
+  try {
+    s.signer = await createRemoteSigner();
+    s.teeError = undefined;
+    s.registryTx = undefined; // register the new key
+  } catch (e) {
+    s.teeError = (e as Error).message;
+  }
+}
+
+/** Register the signing key on devnet once (the attested-key registry), with its attestation summary. */
 async function ensureRegistered(s: LiveState) {
   if (s.registryTx || !devnetEnabled()) return;
   const p = passport(s);
-  const sig = await anchorMemo(`sealedagent:register:v1:${s.signer.pubkey}:code=${p.codeHash.slice(0, 16)}:aibom=${p.aibomHash.slice(0, 16)}:tee=mock`);
+  const att = "attestation" in s.signer ? (s.signer as RemoteSigner).attestation : null;
+  const tee = att ? `amd-sev-snp:m=${att.measurement.slice(0, 16)}:report=${att.reportHash.slice(0, 16)}:amd=${att.amd.ok}:google=${att.google.ok}` : "mock";
+  const sig = await anchorMemo(`agentseal:register:v1:${s.signer.pubkey}:code=${p.codeHash.slice(0, 16)}:aibom=${p.aibomHash.slice(0, 16)}:tee=${tee}`);
   if (sig) s.registryTx = sig;
 }
 
 async function anchor(rec: LiveRecord, it?: Interaction) {
   const s = live();
   await ensureRegistered(s);
-  const memo = `sealedagent:v1:${rec.id}:${rec.answer}:${sha256(rec.signature)}`;
+  const memo = `agentseal:v1:${rec.id}:${rec.answer}:${sha256(rec.signature)}`;
   // Allowed refunds move devnet SOL (stand-in for USDC) to the wallet that paid, in the same transaction.
   const customer = rec.amount && rec.payee ? s.shops.ledge.orders.find((o) => o.payerWallet === rec.payee)?.customer : undefined;
   const transfer = customer && rec.amount ? { to: await payerAddress(customer), usdc: rec.amount } : undefined;
@@ -319,7 +336,7 @@ function plain(s: LiveState, st: ShopState, it: Interaction, req: ToolRequest): 
   return it;
 }
 
-function sealed(s: LiveState, st: ShopState, it: Interaction, req: ToolRequest): Interaction {
+async function sealed(s: LiveState, st: ShopState, it: Interaction, req: ToolRequest): Promise<Interaction> {
   const { steps } = it;
   const inputHash = sha256(JSON.stringify({ tool: req.tool, args: req.args, context: req.context }));
   timed(steps, { key: "normalise", label: "Normalised and tagged", status: "ok", detail: "Every value tagged with where it came from. Only order records are trusted.", rows: [...argRows(req.args), { k: "input hash", v: `${inputHash.slice(0, 16)}...` }] });
@@ -330,8 +347,21 @@ function sealed(s: LiveState, st: ShopState, it: Interaction, req: ToolRequest):
   timed(steps, { key: "guardian", label: "Guardian checked the rules", status: d.answer === "allow" ? "ok" : d.answer === "ask" ? "warn" : "fail", detail: `${d.trace.length} rules checked, first failing rule decides.`, rules: d.trace });
   timed(steps, { key: "decision", label: d.answer === "allow" ? "Allowed" : d.answer === "ask" ? "Waiting for the shop owner" : "Denied", status: d.answer === "allow" ? "ok" : d.answer === "ask" ? "warn" : "fail", detail: d.reason, rows: [{ k: "rule", v: d.rule }] });
 
-  const rec = sign(s, req, inputHash, d.answer, d.rule, d.reason, it.id, st, it.brain);
-  timed(steps, { key: "tee", label: "Signed in the TEE", status: "ok", detail: "Ed25519 signature from the sealed key. MOCK TEE until Confidential Compute is wired.", rows: [{ k: "record", v: rec.id }, { k: "signer", v: `${rec.signer.slice(0, 16)}...` }, { k: "signature", v: `${rec.signature.slice(0, 16)}...` }] });
+  await ensureTee(s);
+  const t0 = performance.now();
+  const rec = await sign(s, req, inputHash, d.answer, d.rule, d.reason, it.id, st, it.brain);
+  const live = s.signer.tee === "amd-sev-snp" && "attestation" in s.signer ? (s.signer as RemoteSigner).attestation : null;
+  timed(
+    steps,
+    {
+      key: "tee",
+      label: "Signed in the TEE",
+      status: "ok",
+      detail: live ? `Ed25519 signature from the key sealed in a GCP Confidential VM (AMD SEV-SNP, ${live.zone}).` : "Ed25519 signature from the sealed key. MOCK TEE: the Confidential VM signer is not reachable.",
+      rows: [{ k: "record", v: rec.id }, { k: "signer", v: `${rec.signer.slice(0, 16)}...` }, { k: "signature", v: `${rec.signature.slice(0, 16)}...` }, ...(live ? [{ k: "measurement", v: `${live.measurement.slice(0, 16)}...` }, { k: "AMD report", v: live.amd.ok ? "verified" : "not verified" }] : [])],
+    },
+    live ? performance.now() - t0 : undefined,
+  );
 
   if (d.answer === "allow" && d.payee && d.amount) {
     rec.tx = moveMoney(st, d.payee, d.amount, sha256(rec.signature));
@@ -373,7 +403,7 @@ function markRefunded(st: ShopState, req: ToolRequest) {
 /** The 7 forensics questions every record answers (OWASP agentic forensics). */
 export interface Forensics { goal: string; model: string; scope: string; identity: string; autoApproved: boolean; context: string; ran: string }
 
-function sign(s: LiveState, req: ToolRequest, inputHash: string, answer: string, rule: string, reason: string, interactionId: string, st: ShopState, model = "scripted"): LiveRecord {
+async function sign(s: LiveState, req: ToolRequest, inputHash: string, answer: string, rule: string, reason: string, interactionId: string, st: ShopState, model = "scripted"): Promise<LiveRecord> {
   const bal = st.chain.balance(st.wallet);
   const meta = { interactionId, balanceBefore: bal, balanceAfter: bal };
   const forensics: Forensics = {
@@ -386,7 +416,17 @@ function sign(s: LiveState, req: ToolRequest, inputHash: string, answer: string,
     ran: `${req.tool}(${Object.entries(req.args).map(([k, a]) => `${k}=${String(a.value)}`).join(", ")})`,
   };
   const body = { v: 1 as const, id: next(s, "rec"), time: new Date().toISOString(), tool: req.tool, args: req.args, inputHash, policyHash: s.policyHash, answer, rule, reason, forensics, nonce: randomBytes(12).toString("hex"), signer: s.signer.pubkey };
-  return { ...body, signature: s.signer.sign(JSON.stringify(body)), ...meta };
+  let signature: string;
+  try {
+    signature = await s.signer.sign(JSON.stringify(body));
+  } catch {
+    // Confidential VM unreachable mid-demo: fall back to the local key, visibly (TEE badge turns MOCK).
+    s.signer = createMockSigner(devnetEnabled() ? seedBytes() : undefined);
+    s.registryTx = undefined;
+    body.signer = s.signer.pubkey;
+    signature = await s.signer.sign(JSON.stringify(body));
+  }
+  return { ...body, signature, ...meta };
 }
 
 export function verify(recordId: string) {
@@ -399,7 +439,9 @@ export function verify(recordId: string) {
   const sameNonce = [...s.shops.ledge.records.values()].filter((x) => x.nonce === r.nonce).length;
   return [
     { label: "Signature matches the sealed key", ok: verifySignature(r.signer, JSON.stringify(body), signature) },
-    { label: s.registryTx ? "Key on the attested-key record (devnet registry, mock attestation)" : "Key on the attested-key record (mock)", ok: r.signer === s.signer.pubkey },
+    "attestation" in s.signer && r.signer === s.signer.pubkey
+      ? { label: "Key is attested: AMD SEV-SNP report binds it, on the devnet registry", ok: (s.signer as RemoteSigner).attestation.bound && (s.signer as RemoteSigner).attestation.amd.ok }
+      : { label: s.registryTx ? "Key on the attested-key record (devnet registry, mock attestation)" : "Key on the attested-key record (mock)", ok: r.signer === s.signer.pubkey },
     { label: "Policy was public when signed", ok: r.policyHash === s.policyHash || s.publishedHashes.includes(r.policyHash) || r.policyHash === sha256(JSON.stringify(basePolicy)) },
     { label: "Nonce used once", ok: sameNonce <= 1 },
     { label: "Input hash present", ok: r.inputHash.length === 64 },
@@ -417,7 +459,8 @@ export async function approve(interactionId: string): Promise<Interaction | null
   const askedId = it.steps.find((x) => x.key === "agent")?.rows?.find((r) => r.k === "orderId")?.v ?? "1090";
   const order = st.orders.find((o) => o.id === askedId) ?? st.orders.find((o) => o.id === "1090")!;
   const req: ToolRequest = { session: "chat", agent: "ollie", tool: "refund", goal: "Owner approved", context: `approval of ${it.recordId}`, args: { orderId: { value: order.id, source: "record" } } };
-  const rec = sign(s, req, sha256(req.context), "allow", "R7 approved by owner", `Owner approved ${order.paidUsdc} USDC.`, it.id, st, "human: Maya (owner)");
+  await ensureTee(s);
+  const rec = await sign(s, req, sha256(req.context), "allow", "R7 approved by owner", `Owner approved ${order.paidUsdc} USDC.`, it.id, st, "human: Maya (owner)");
   rec.tx = moveMoney(st, order.payerWallet, order.paidUsdc, sha256(rec.signature));
   Object.assign(rec, { amount: order.paidUsdc, payee: order.payerWallet, balanceAfter: st.chain.balance(st.wallet) });
   st.records.set(rec.id, rec);
@@ -439,7 +482,8 @@ export async function deny(interactionId: string): Promise<Interaction | null> {
   if (!it || it.result !== "waiting" || it.shop !== "ledge") return null;
   const st = s.shops.ledge;
   const req: ToolRequest = { session: "chat", agent: "ollie", tool: "refund", goal: "Owner denied", context: `denial of ${it.recordId}`, args: {} };
-  const rec = sign(s, req, sha256(req.context), "deny", "R7 denied by owner", "Owner said no.", it.id, st, "human: Maya (owner)");
+  await ensureTee(s);
+  const rec = await sign(s, req, sha256(req.context), "deny", "R7 denied by owner", "Owner said no.", it.id, st, "human: Maya (owner)");
   rec.tx = st.chain.memo(sha256(rec.signature));
   st.records.set(rec.id, rec);
   it.result = "denied";
@@ -458,7 +502,7 @@ export async function proposeCap(to: number, delaySec?: number) {
   s.pending = pending;
   // Publish the pending policy hash and its go-live time on devnet (R9).
   const nextHash = sha256(JSON.stringify({ ...s.policy, autoRefundCapUsdc: to }));
-  const sig = await anchorMemo(`sealedagent:policy-pending:v1:${nextHash}:live-at=${pending.effectiveAt}`);
+  const sig = await anchorMemo(`agentseal:policy-pending:v1:${nextHash}:live-at=${pending.effectiveAt}`);
   if (sig) pending.devnet = sig;
   return pending;
 }
@@ -508,7 +552,7 @@ export async function summary() {
       records: st.records.size,
     };
   };
-  return { nook: shop("nook"), ledge: shop("ledge"), interactions: s.interactions, passport: passport(s), paused: s.paused, registryTx: s.registryTx, brain: { mode: s.brain, available: brainAvailable() }, chain: devnetEnabled() && s.chainLive ? ("devnet" as const) : ("mock" as const), devnetAddress: await devnetAddress(), signer: s.signer.pubkey, tee: s.signer.tee, policy: s.policy, policyHash: s.policyHash, pending: s.pending, history: s.history, ledger: [...s.shops.ledge.records.values()].reverse().map(({ signature, ...r }) => ({ ...r, signature: signature.slice(0, 24) })) };
+  return { nook: shop("nook"), ledge: shop("ledge"), interactions: s.interactions, passport: passport(s), paused: s.paused, registryTx: s.registryTx, brain: { mode: s.brain, available: brainAvailable() }, chain: devnetEnabled() && s.chainLive ? ("devnet" as const) : ("mock" as const), devnetAddress: await devnetAddress(), signer: s.signer.pubkey, tee: s.signer.tee, attestation: "attestation" in s.signer ? (s.signer as RemoteSigner).attestation : null, teeConfigured: teeConfigured(), teeError: s.teeError, policy: s.policy, policyHash: s.policyHash, pending: s.pending, history: s.history, ledger: [...s.shops.ledge.records.values()].reverse().map(({ signature, ...r }) => ({ ...r, signature: signature.slice(0, 24) })) };
 }
 
 export type LiveSummary = Awaited<ReturnType<typeof summary>>;

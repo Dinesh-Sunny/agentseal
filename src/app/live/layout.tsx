@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import { LiveProvider } from "@/components/live/LiveProvider";
 import { Shell } from "@/components/live/Shell";
 
-export const metadata = { title: "SealedAgent - live" };
+export const metadata = { title: "AgentSeal - live" };
 
 export default function LiveLayout({ children }: LayoutProps<"/live">) {
   return (

@@ -1,4 +1,4 @@
-// Creates the demo-only Solana devnet wallet that signs SealedAgent records.
+// Creates the demo-only Solana devnet wallet that signs AgentSeal records.
 // Writes SEALED_SIGNER_SEED into .env.local (only if it's not there yet) and prints the address
 // to fund at https://faucet.solana.com. The seed never leaves your machine.
 // Run: node scripts/new-wallet.mjs            (add --airdrop to ask devnet for 1 SOL from the CLI)

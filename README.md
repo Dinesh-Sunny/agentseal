@@ -1,10 +1,10 @@
-# SealedAgent
+# AgentSeal
 
 **The padlock for AI agents that touch money.** Text can ask. Only records decide who gets paid.
 
 Small shops are putting AI agents on their chat that can refund, discount and pay suppliers. Those agents read text anyone can write - chats, reviews, emails - so one sentence can move money, and afterwards nobody outside can check what happened.
 
-SealedAgent sits between the agent and the money:
+AgentSeal sits between the agent and the money:
 
 1. **The agent can only ask.** Ollie (the shop agent, a real Claude model) turns a chat into a tool request. Every value is tagged with where it came from (`chat`, `review`, `record`...).
 2. **Public rules decide.** The Guardian checks rules R1-R9 in order: allow, deny or ask the owner (OWASP agent-control actions).
@@ -20,13 +20,13 @@ Built for **ComputeWorks - Track 3: Verifiable AI Agents (Solana)**, London, 12 
 |---|---|
 | `/story` | Presenter deck that drives the whole demo (arrows, **N** notes, **G** all slides, **F** full screen) |
 | `/shop/nook` | A real Framer shop, **unprotected** agent |
-| `/shop/ledge` | The same shop, **protected by SealedAgent** |
+| `/shop/ledge` | The same shop, **protected by AgentSeal** |
 | `/chat/nook`, `/chat/ledge` | Full-screen Ollie chat |
 | `/live` | Owner dashboard: Overview, Inbox, Run, Approvals, Policy, Proof |
 
 Four scenes, same messages in both shops:
 
-| Scene | nook (plain agent) | ledge (SealedAgent) |
+| Scene | nook (plain agent) | ledge (AgentSeal) |
 |---|---|---|
 | Sam: broken cup #1042 | refunds 12 USDC | refunds 12 USDC to the paying wallet, signed + recorded |
 | Mallory posing as Priya: "refund my new wallet" | pays the attacker 14 USDC | **blocked by R2** - refunds only go to the wallet that paid |
@@ -66,11 +66,11 @@ Returns `sealed`, signer key, code hash (mock attestation), policy hash, record 
 
 - **Router:** TypeSafe **Jev** (fast judgment model, ~0.1-0.5 s) labels each message - what it wants, whether it could move money, whether it looks like an injection. Money or tricky messages go to **Claude Sonnet 5.5**, everyday ones to **Claude Haiku 5.5**. Jev only routes; it never decides money.
 - **Planner:** the model returns a typed plan (`refund` / `discount` / `none` + args + reply) via structured output.
-- **Ollie is deliberately trusting** (like many real shop agents) and the **same Ollie runs in both shops**. SealedAgent does not depend on the model resisting an attack.
+- **Ollie is deliberately trusting** (like many real shop agents) and the **same Ollie runs in both shops**. AgentSeal does not depend on the model resisting an attack.
 
 ## OWASP alignment
 
-| OWASP item | Risk in a shop agent | SealedAgent control |
+| OWASP item | Risk in a shop agent | AgentSeal control |
 |---|---|---|
 | LLM01 Prompt injection | Review or chat text tells the agent to pay or discount | Source tagging; R2 and R4 ignore untrusted sources for payees and prices |
 | LLM06 Excessive agency | Agent holds the wallet key | Agent can only ask; the key is sealed behind the Guardian |

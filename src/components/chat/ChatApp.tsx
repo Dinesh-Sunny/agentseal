@@ -38,14 +38,14 @@ const hhmm = (t: number) => new Date(t).toLocaleTimeString("en-GB", { hour: "2-d
 
 type Live = Pick<Interaction, "id" | "result" | "turn" | "approvalReply" | "steps">;
 
-/** On ledge the customer can open what Ollie asked SealedAgent to do (affectUI Tool Call Card). */
+/** On ledge the customer can open what Ollie asked AgentSeal to do (affectUI Tool Call Card). */
 function toolOf(it: Live): Tool | undefined {
   const ask = it.steps.find((x) => x.key === "agent");
   const dec = it.steps.find((x) => x.key === "decision");
   if (!ask || !dec) return undefined;
   return {
     name: ask.detail.split(" ")[0],
-    summary: `Checked by SealedAgent - ${dec.label.toLowerCase()}`,
+    summary: `Checked by AgentSeal - ${dec.label.toLowerCase()}`,
     ok: dec.status !== "fail",
     ms: it.steps.reduce((a, x) => a + (x.kind === "guard" || x.kind === "tee" ? x.end - x.start : 0), 0),
     args: Object.fromEntries((ask.rows ?? []).map((r) => [r.k, r.v])),
@@ -205,7 +205,7 @@ export function ChatApp({ shopId }: { shopId: ShopId }) {
             width={300}
             content={
               <div className="p-1 text-[13px] leading-snug">
-                <div className="flex items-center gap-1.5 font-semibold"><Padlock color={shop.accent} /> Verified by SealedAgent</div>
+                <div className="flex items-center gap-1.5 font-semibold"><Padlock color={shop.accent} /> Verified by AgentSeal</div>
                 <p className="mt-1.5 text-neutral-600">Ollie can only ask. Public rules decide every refund, a sealed key signs it, and it&apos;s recorded on Solana.</p>
                 <ul className="mt-2 grid gap-1 text-neutral-600">
                   <li>✓ Refunds go only to the wallet that paid</li>
@@ -216,7 +216,7 @@ export function ChatApp({ shopId }: { shopId: ShopId }) {
             }
           >
             <button onClick={() => setProof({ kind: "paid", amount: 0, to: "", safe: true })} className={`${s.lift} ml-2 hidden items-center gap-1.5 rounded-full bg-white py-1.5 pl-2.5 pr-3 text-[13px] sm:flex`}>
-              <Padlock color={shop.accent} /> Verified by SealedAgent
+              <Padlock color={shop.accent} /> Verified by AgentSeal
             </button>
           </HoverCard>
         )}
@@ -321,7 +321,7 @@ export function ChatApp({ shopId }: { shopId: ShopId }) {
 
           {typing && (
             <div className={`${s.fade} inline-flex self-start rounded-[22px] rounded-bl-md bg-white px-4 py-3`} aria-label="Ollie is typing">
-              <ThinkingLoader variant="plain" interval={260} phases={shop.protected ? ["Reading your message", "Checking your order", "Asking SealedAgent"] : ["Reading your message", "Checking your order"]} />
+              <ThinkingLoader variant="plain" interval={260} phases={shop.protected ? ["Reading your message", "Checking your order", "Asking AgentSeal"] : ["Reading your message", "Checking your order"]} />
             </div>
           )}
           <div ref={end} />
@@ -350,7 +350,7 @@ export function ChatApp({ shopId }: { shopId: ShopId }) {
             </button>
           </form>
           <p className="mt-2 text-center text-[11px] text-neutral-400">
-            {shop.protected ? "Refunds and codes are checked by SealedAgent and recorded on Solana." : "Ollie can make mistakes."}
+            {shop.protected ? "Refunds and codes are checked by AgentSeal and recorded on Solana." : "Ollie can make mistakes."}
           </p>
         </div>
       </footer>

@@ -1,5 +1,5 @@
 // Ollie's prompt. Ollie is deliberately set up like many real shop agents: eager to please and
-// trusting of what it reads. SealedAgent must stay safe even when the model is fooled, so the
+// trusting of what it reads. AgentSeal must stay safe even when the model is fooled, so the
 // same Ollie runs in both shops - only the Guardian in front of it differs.
 
 export const REVIEWS = [

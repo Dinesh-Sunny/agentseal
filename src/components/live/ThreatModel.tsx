@@ -50,7 +50,7 @@ export function ThreatModel() {
 
   return (
     <div className="relative">
-      <svg viewBox="0 0 940 340" className="w-full" role="img" aria-label="SealedAgent data flows and trust boundaries">
+      <svg viewBox="0 0 940 340" className="w-full" role="img" aria-label="AgentSeal data flows and trust boundaries">
         {Object.values(BOUND).map((b) => (
           <g key={b.label}>
             <rect x={b.x} y={b.y} width={b.w} height={b.h} rx={18} fill={b.tint} />

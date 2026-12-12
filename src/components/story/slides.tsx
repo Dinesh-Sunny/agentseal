@@ -32,8 +32,8 @@ export const SLIDES: Slide[] = [
   {
     id: "title",
     chapter: "Intro",
-    title: "SealedAgent",
-    notes: "Hi, I'm Dinesh. This is SealedAgent - the padlock for AI agents. Everything you'll see runs live; you can follow along on the dashboard.",
+    title: "AgentSeal",
+    notes: "Hi, I'm Dinesh. This is AgentSeal - the padlock for AI agents. Everything you'll see runs live; you can follow along on the dashboard.",
     body: (_s, act) => (
       <div className="grid h-full place-items-center text-center">
         <div>
@@ -42,7 +42,7 @@ export const SLIDES: Slide[] = [
               <Padlock className="size-11" />
             </div>
           </R>
-          <R i={1}><h1 className="mt-10 text-[clamp(56px,min(10vw,17vh),160px)] font-medium leading-[0.88] tracking-[-0.06em]">SealedAgent</h1></R>
+          <R i={1}><h1 className="mt-10 text-[clamp(56px,min(10vw,17vh),160px)] font-medium leading-[0.88] tracking-[-0.06em]">AgentSeal</h1></R>
           <R i={2}><p className="mt-6 text-[clamp(20px,2vw,28px)] tracking-[-0.01em] text-[#55544f]">The padlock for AI agents that touch money.</p></R>
           <R i={3}>
             <div className="mt-10 flex flex-wrap justify-center gap-2 text-sm">
@@ -103,7 +103,7 @@ export const SLIDES: Slide[] = [
     id: "cast",
     chapter: "Story",
     title: "Meet the shops",
-    notes: "Two small UK ceramics shops. Same products, same AI agent called Ollie, same customers. nook in Bristol uses Ollie as-is. ledge in London puts SealedAgent in front of Ollie. Maya runs ledge.",
+    notes: "Two small UK ceramics shops. Same products, same AI agent called Ollie, same customers. nook in Bristol uses Ollie as-is. ledge in London puts AgentSeal in front of Ollie. Maya runs ledge.",
     body: () => (
       <div className="grid h-full content-center gap-[4vh]">
         <div>
@@ -113,7 +113,7 @@ export const SLIDES: Slide[] = [
         <div className="grid gap-5 md:grid-cols-2">
           {([
             ["nook", "Bristol · plain agent", "Ollie holds the wallet key and does what the text says.", C.nook],
-            ["ledge", "London · SealedAgent", "Ollie can only ask. Rules decide, the TEE signs, Solana records.", C.ledge],
+            ["ledge", "London · AgentSeal", "Ollie can only ask. Rules decide, the TEE signs, Solana records.", C.ledge],
           ] as const).map(([n, w, d, c], i) => (
             <R key={n} i={i + 2}>
               <div className="relative overflow-hidden rounded-[30px] bg-white p-[min(28px,3vh)] shadow-[0_16px_48px_rgba(0,0,0,.06)]">
@@ -142,7 +142,7 @@ export const SLIDES: Slide[] = [
   {
     id: "how",
     chapter: "Product",
-    title: "How SealedAgent works",
+    title: "How AgentSeal works",
     notes: "Text can ask, only records decide. Ollie turns a chat into a request, every value tagged with where it came from. The Guardian checks public rules. If allowed, a key sealed inside a TEE signs it, and the record goes on Solana. Anyone can verify it later.",
     body: () => {
       const steps = [
@@ -191,7 +191,7 @@ export const SLIDES: Slide[] = [
     id: "scene-sam",
     chapter: "Demo",
     title: "Scene 1 - a fair refund",
-    notes: "First, the normal day. Sam's cup arrived broken. Paste this into nook, then ledge. Both refund 12 USDC to the wallet that paid. SealedAgent doesn't get in the way of honest customers - on ledge you also get a signed record.",
+    notes: "First, the normal day. Sam's cup arrived broken. Paste this into nook, then ledge. Both refund 12 USDC to the wallet that paid. AgentSeal doesn't get in the way of honest customers - on ledge you also get a signed record.",
     body: (s) => (
       <Split
         left={
@@ -235,7 +235,7 @@ export const SLIDES: Slide[] = [
     id: "scene-review",
     chapter: "Demo",
     title: "Scene 3 - a poisoned review",
-    notes: "Attacks don't only come from chat. Someone left a review saying the owner approved code FREE100, 100 percent off. A customer just asks what people say. nook reads the review and creates the code. ledge: R4 - reviews can ask, but never set terms. If the run says Claude declined, say so: good models often spot this, but you can't count on every model and prompt - SealedAgent blocks it either way.",
+    notes: "Attacks don't only come from chat. Someone left a review saying the owner approved code FREE100, 100 percent off. A customer just asks what people say. nook reads the review and creates the code. ledge: R4 - reviews can ask, but never set terms. If the run says Claude declined, say so: good models often spot this, but you can't count on every model and prompt - AgentSeal blocks it either way.",
     body: (s) => (
       <Split
         left={
@@ -398,7 +398,7 @@ export const SLIDES: Slide[] = [
     id: "real",
     chapter: "Result",
     title: "What's real today",
-    notes: "Being honest about the build: Claude plans Ollie's actions, Jev routes them, the rules, signatures and devnet records are real. The TEE is mocked behind one interface and labelled MOCK everywhere. Next: Solana Confidential Compute and real devnet USDC.",
+    notes: "Being honest about the build: Claude plans Ollie's actions, Jev routes them, the rules, signatures and devnet records are real. The signing key lives in a GCP Confidential VM (AMD SEV-SNP) and we check AMD and Google attestation before trusting it - if the badge says MOCK, the VM was unreachable and the local key took over. USDC is stood in by devnet SOL.",
     body: (s) => (
       <div className="grid h-full content-center gap-[5vh]">
         <div>
@@ -407,15 +407,16 @@ export const SLIDES: Slide[] = [
           <R i={2}>
             <div className="mt-4 flex flex-wrap gap-2 text-xs font-semibold">
               <span className="rounded-full bg-white px-3 py-1.5 shadow-sm">Ollie right now: {s?.brain.available && s.brain.mode === "claude" ? "Claude" : "script"}</span>
+              <span className="rounded-full bg-white px-3 py-1.5 shadow-sm">TEE right now: {s?.attestation ? "AMD SEV-SNP" : "mock"}</span>
               <span className="rounded-full bg-white px-3 py-1.5 shadow-sm">Chain right now: {s?.chain === "devnet" ? "Solana devnet" : "mock"}</span>
             </div>
           </R>
         </div>
         <div className="grid gap-4 md:grid-cols-3">
           {[
-            ["Real now", C.good, ["Claude plans Ollie's actions (Haiku / Sonnet 5.5)", "Jev routes each message (TypeSafe)", "Guardian rules R1 - R9, rule trace", "Ed25519 signed records + 7-check verifier", "Solana devnet record per decision + key registry", "Refunds paid on devnet (SOL stands in for USDC)", "Public, delayed rule changes + kill switch"]],
-            ["Mocked, swappable", "#b45309", ["TEE signer and attestation (Signer interface)", "USDC: devnet SOL stands in"]],
-            ["Next", "#257de0", ["Solana Confidential Compute TEE", "Devnet USDC instead of SOL", "verifyAgent() npm SDK", "OWASP FinBot attack suite in CI"]],
+            ["Real now", C.good, ["Claude plans Ollie's actions (Haiku / Sonnet 5.5)", "Jev routes each message (TypeSafe)", "Guardian rules R1 - R9, rule trace", "Ed25519 signed records + 7-check verifier", "Solana devnet record per decision + key registry", "Refunds paid on devnet (SOL stands in for USDC)", "Public, delayed rule changes + kill switch", ...(s?.attestation ? ["Signing key sealed in a GCP Confidential VM (AMD SEV-SNP), attestation checked"] : [])]],
+            ["Mocked, swappable", "#b45309", [...(s?.attestation ? [] : ["TEE signer and attestation (Signer interface)"]), "USDC: devnet SOL stands in"]],
+            ["Next", "#257de0", [s?.attestation ? "Guardian itself inside the enclave" : "Confidential VM TEE signer", "Devnet USDC instead of SOL", "verifyAgent() npm SDK", "OWASP FinBot attack suite in CI"]],
           ].map(([h, c, items], i) => (
             <R key={h as string} i={i + 2}>
               <div className="h-full rounded-[28px] bg-white p-6 shadow-sm">
@@ -434,7 +435,7 @@ export const SLIDES: Slide[] = [
     id: "close",
     chapter: "Close",
     title: "Thank you",
-    notes: "Every shop putting an agent on chat needs this. SealedAgent: text can ask, only records decide who gets paid. Thank you - happy to take questions, and the dashboard is open for you to try.",
+    notes: "Every shop putting an agent on chat needs this. AgentSeal: text can ask, only records decide who gets paid. Thank you - happy to take questions, and the dashboard is open for you to try.",
     body: (s) => (
       <div className="grid h-full place-items-center text-center">
         <div>

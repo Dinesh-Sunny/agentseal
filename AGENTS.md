@@ -1,7 +1,7 @@
-# SealedAgent - agent guide
+# AgentSeal - agent guide
 
 The padlock for AI agents. Text can ask; only trusted records decide who gets paid; every action is proven on Solana.
-Hackathon: ComputeWorks Track 3 (Verifiable AI Agents), 12 Dec 2026. Spec + rules: the "SealedAgent" Claude Doc (Idea / Architecture / Build / Rules tabs).
+Hackathon: ComputeWorks Track 3 (Verifiable AI Agents), 12 Dec 2026. Spec + rules: the "AgentSeal" Claude Doc (Idea / Architecture / Build / Rules tabs).
 
 ## Map (folders mirror the Architecture tab)
 | Path | Part | Notes |
@@ -28,7 +28,7 @@ Hackathon: ComputeWorks Track 3 (Verifiable AI Agents), 12 Dec 2026. Spec + rule
 
 ## Run
 Demo screens: `/story` (presenter deck, drives everything), `/shop/nook`, `/shop/ledge` (chat), `/live` (dashboard, open on a second screen). Old 3-panel demo stays at `/`.
-`npm run dev` -> http://localhost:3000. Toggle "Plain agent" / "With SealedAgent", click moments 1-6 in order.
+`npm run dev` -> http://localhost:3000. Toggle "Plain agent" / "With AgentSeal", click moments 1-6 in order.
 
 ## Rules (short form - full list in the Rules tab)
 - YAGNI, KISS, vertical slices in demo order; rule of three before extracting helpers.

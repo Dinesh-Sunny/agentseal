@@ -1,7 +1,7 @@
 "use client";
 // How much Ollie may do without asking. Our own build of the pattern from affectUI's Autonomy Dial
 // docs (three stops, list of actions with risk, locks pin an action to "always ask", arrow keys).
-// SealedAgent twist: a change is a public rule change that waits before it applies.
+// AgentSeal twist: a change is a public rule change that waits before it applies.
 
 import { useState } from "react";
 import { C } from "./palette";

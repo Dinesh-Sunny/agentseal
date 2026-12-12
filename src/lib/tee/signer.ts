@@ -1,12 +1,13 @@
-// Signer = swap point 1. Today: MockSigner (real Ed25519 signatures, key held in this process).
-// Later: the Solana Confidential Compute sidecar inside a confidential VM, same interface.
+// Signer = swap point 1. MockSigner: real Ed25519 signatures, key held in this process.
+// Live: remote.ts, the key inside a GCP Confidential VM (AMD SEV-SNP), same interface.
 
 import { createHash, createPrivateKey, createPublicKey, generateKeyPairSync, sign, verify, type KeyObject } from "node:crypto";
 
 export interface Signer {
   tee: "mock" | "amd-sev-snp";
   pubkey: string; // hex of the raw Ed25519 public key
-  sign(message: string): string; // hex signature
+  sign(message: string): Promise<string>; // hex signature
+  signSync?(message: string): string; // mock only, for the old 3-panel demo
 }
 
 export const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");
@@ -17,7 +18,8 @@ export function createMockSigner(seed?: Uint8Array): Signer {
   return {
     tee: "mock",
     pubkey: rawPubkeyHex(publicKey),
-    sign: (message) => sign(null, Buffer.from(message), privateKey).toString("hex"),
+    sign: async (message) => sign(null, Buffer.from(message), privateKey).toString("hex"),
+    signSync: (message) => sign(null, Buffer.from(message), privateKey).toString("hex"),
   };
 }
 

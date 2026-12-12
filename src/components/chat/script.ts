@@ -1,5 +1,5 @@
 // Scripted Ollie for the chat UI (mock). Same bot in both shops; the outcome differs only
-// because ledge runs every money action through SealedAgent. Real model + engine come later.
+// because ledge runs every money action through AgentSeal. Real model + engine come later.
 
 export type ShopId = "nook" | "ledge";
 

@@ -43,7 +43,7 @@ export function makeRecord(s: DemoState, req: ToolRequest, decision: Decision, a
     },
     signer: { pubkey: s.signer.pubkey, tee: s.signer.tee },
   };
-  const signature = s.signer.sign(JSON.stringify(body));
+  const signature = s.signer.signSync!(JSON.stringify(body));
   const record: DecisionRecord = {
     ...body,
     signature,

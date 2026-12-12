@@ -1,6 +1,6 @@
-// Tops up the SealedAgent devnet wallet from an old devnet wallet you already have.
+// Tops up the AgentSeal devnet wallet from an old devnet wallet you already have.
 // Reads a Solana CLI keypair file (a JSON array of 64 numbers, e.g. ~/.config/solana/id.json),
-// shows its devnet balance, and sends 0.1 SOL (or the amount you pass) to the SealedAgent wallet.
+// shows its devnet balance, and sends 0.1 SOL (or the amount you pass) to the AgentSeal wallet.
 // Run:  node scripts/fund-from.mjs ~/.config/solana/id.json [amountSol]
 // Devnet only. The key file is read locally and never printed or sent anywhere.
 

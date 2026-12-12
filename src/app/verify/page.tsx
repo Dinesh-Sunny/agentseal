@@ -31,7 +31,7 @@ export default function VerifyPage() {
 
   return (
     <main className="mx-auto w-full max-w-xl p-6">
-      <h1 className="text-lg font-semibold">SealedAgent checker</h1>
+      <h1 className="text-lg font-semibold">AgentSeal checker</h1>
       <p className="mt-1 text-sm text-neutral-500">Anyone can verify any decision an agent made.</p>
       <form onSubmit={(e) => { e.preventDefault(); if (!id.trim()) { setError("Enter a record id first."); return; } check(id); }} className="mt-4 flex gap-2">
         <input value={id} onChange={(e) => { setId(e.target.value); setError(""); }} placeholder="rec-001" className="flex-1 rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm" />

@@ -69,7 +69,7 @@ export function Outcome({ s, shop, intent, expect, bad }: { s: LiveSummary | nul
       <div className="flex items-center gap-2">
         <span className="size-2.5 rounded-full" style={{ background: color }} />
         <span className="text-[15px] font-semibold">{shop}</span>
-        <span className="text-xs text-[#9a9992]">{shop === "nook" ? "plain agent" : "SealedAgent"}</span>
+        <span className="text-xs text-[#9a9992]">{shop === "nook" ? "plain agent" : "AgentSeal"}</span>
       </div>
       <p className={`mt-3 text-[17px] leading-snug ${bad ? "text-[#a32020]" : ""}`}>{expect}</p>
       <div className="mt-4 border-t border-black/5 pt-3">

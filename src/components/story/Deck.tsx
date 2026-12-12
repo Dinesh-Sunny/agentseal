@@ -75,7 +75,7 @@ function DeckInner() {
       <header className="z-10 flex items-center gap-4 px-8 pt-5">
         <div className="flex items-center gap-2">
           <span className="grid size-7 place-items-center rounded-lg bg-[#1a1a1a] text-white"><Padlock className="size-3.5" /></span>
-          <span className="text-sm font-semibold tracking-tight">SealedAgent</span>
+          <span className="text-sm font-semibold tracking-tight">AgentSeal</span>
         </div>
         <nav className="ml-6 hidden gap-1 md:flex">
           {chapters.map((c) => {

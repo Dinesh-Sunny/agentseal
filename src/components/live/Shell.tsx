@@ -31,7 +31,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           <span className="grid size-8 place-items-center rounded-xl bg-[#1a1a1a] text-white">
             <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2.2"><rect x="5" y="11" width="14" height="10" rx="2.5" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>
           </span>
-          <span className="text-[15px] font-semibold tracking-tight">SealedAgent</span>
+          <span className="text-[15px] font-semibold tracking-tight">AgentSeal</span>
         </Link>
         {NAV.map((n) => (
           <Link key={n.href} href={n.href} className={`flex items-center gap-3 rounded-2xl px-3 py-2.5 text-sm font-medium transition ${active(n.href) ? "bg-white shadow-sm" : "text-[#55544f] hover:bg-white/60"}`}>
@@ -44,7 +44,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         <div className="mt-auto grid gap-2 rounded-2xl bg-white/70 p-3 text-xs">
           <div className="font-semibold">The shops</div>
           <a href="/shop/nook" target="_blank" className="flex items-center gap-2 text-[#55544f] hover:text-black"><i className="size-2 rounded-full" style={{ background: C.nook }} />nook - unprotected</a>
-          <a href="/shop/ledge" target="_blank" className="flex items-center gap-2 text-[#55544f] hover:text-black"><i className="size-2 rounded-full" style={{ background: C.ledge }} />ledge - SealedAgent</a>
+          <a href="/shop/ledge" target="_blank" className="flex items-center gap-2 text-[#55544f] hover:text-black"><i className="size-2 rounded-full" style={{ background: C.ledge }} />ledge - AgentSeal</a>
           <button onClick={() => act({ action: "reset" })} className="mt-1 rounded-full bg-[#1a1a1a] py-1.5 font-medium text-white hover:bg-black">Reset demo</button>
         </div>
       </aside>
@@ -70,7 +70,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 ))}
               </span>
             )}
-            <span className="rounded-full border border-black/10 px-2.5 py-1 font-medium text-[#6b6a64]">TEE: MOCK</span>
+            <span title={s?.attestation ? `GCP Confidential VM ${s.attestation.instance} (${s.attestation.zone}) · AMD report ${s.attestation.amd.ok ? "verified" : "not verified"}` : s?.teeError ?? "Local mock signer"} className={`rounded-full border px-2.5 py-1 font-medium ${s?.attestation ? "border-[#1f8a63]/30 bg-[#e3f2ea] text-[#1f6d4e]" : "border-black/10 text-[#6b6a64]"}`}>{s?.attestation ? "TEE: AMD SEV-SNP" : "TEE: MOCK"}</span>
             <span className="rounded-full border border-black/10 px-2.5 py-1 font-medium text-[#6b6a64]">{s?.chain === "devnet" ? "Chain: Solana devnet" : "Chain: MOCK devnet"}</span>
           </div>
         </header>

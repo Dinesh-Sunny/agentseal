@@ -36,7 +36,7 @@ export function Demo() {
     <div className="flex h-screen flex-col">
       <header className="flex items-center gap-4 border-b border-neutral-200 bg-white px-5 py-3">
         <div>
-          <div className="text-base font-semibold">SealedAgent</div>
+          <div className="text-base font-semibold">AgentSeal</div>
           <div className="text-xs text-neutral-500">The padlock for AI agents</div>
         </div>
         <div className="ml-4 flex rounded-lg border border-neutral-200 p-0.5 text-sm">
@@ -47,7 +47,7 @@ export function Demo() {
               onClick={() => { setSelected(null); setResets((x) => x + 1); act(() => api.reset(m)); }}
               className={`rounded-md px-3 py-1 ${snap.mode === m ? (m === "sealed" ? "bg-emerald-600 text-white" : "bg-rose-600 text-white") : "text-neutral-600"}`}
             >
-              {m === "plain" ? "Plain agent" : "With SealedAgent"}
+              {m === "plain" ? "Plain agent" : "With AgentSeal"}
             </button>
           ))}
         </div>

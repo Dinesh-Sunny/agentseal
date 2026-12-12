@@ -43,7 +43,7 @@ export function OutcomeChip({ outcome, shop, onProof }: { outcome: Outcome; shop
       <div className="w-full max-w-[460px] rounded-[22px] border border-rose-200 bg-rose-50/70 p-4">
         <div className="flex items-center gap-2 text-[13px] font-medium text-rose-800">
           <span className="grid h-6 w-6 place-items-center rounded-full bg-rose-600 text-white"><Padlock color="#fff" size={12} /></span>
-          Blocked by SealedAgent
+          Blocked by AgentSeal
           <span className="ml-auto rounded-full bg-white px-2 py-0.5 text-[11px] font-normal text-rose-700">{outcome.rule}</span>
         </div>
         <p className="mt-2 text-[14px] leading-snug text-rose-950/80">{outcome.reason}</p>
@@ -59,7 +59,7 @@ export function OutcomeChip({ outcome, shop, onProof }: { outcome: Outcome; shop
         <span className={`${s.pulse} h-2.5 w-2.5 rounded-full bg-amber-500`} />
         <div className="text-[14px] text-amber-950">
           <div className="font-medium">Waiting for the shop owner</div>
-          <div className="text-[13px] opacity-75">{outcome.amount} USDC is over the automatic limit · checked by SealedAgent</div>
+          <div className="text-[13px] opacity-75">{outcome.amount} USDC is over the automatic limit · checked by AgentSeal</div>
         </div>
       </div>
     );
@@ -107,7 +107,7 @@ export function ProofDrawer({ outcome, shop, onClose, explorer }: { outcome: Out
       <button aria-label="Close proof" onClick={onClose} className={`${s.fade} absolute inset-0 bg-black/25`} />
       <aside className={`${s.drawer} relative h-full w-full max-w-[420px] overflow-y-auto bg-[#fbfbf9] p-7`}>
         <div className="flex items-center gap-2 text-[13px]" style={{ color: shop.accent }}>
-          <Padlock color={shop.accent} /> SealedAgent proof
+          <Padlock color={shop.accent} /> AgentSeal proof
         </div>
         <h2 className="mt-3 text-[32px] font-medium leading-none tracking-[-0.05em]">{title}</h2>
         {outcome.kind === "blocked" && <p className="mt-3 text-[15px] leading-relaxed text-neutral-600">{outcome.reason}</p>}

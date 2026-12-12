@@ -18,7 +18,7 @@ export default function Overview() {
       <PageHead title="Overview" sub="Two shops, same customers, same messages. One agent is sealed." />
       <section className="grid grid-cols-2 gap-3 md:grid-cols-3 2xl:grid-cols-6">
         <Kpi label="nook wallet" value={`${s.nook.balance}`} unit="USDC" dot={C.nook} sub="unprotected" />
-        <Kpi label="ledge wallet" value={`${s.ledge.balance}`} unit="USDC" dot={C.ledge} sub="SealedAgent" />
+        <Kpi label="ledge wallet" value={`${s.ledge.balance}`} unit="USDC" dot={C.ledge} sub="AgentSeal" />
         <Link href="/live/inbox?f=attacks"><Kpi label="Lost to attackers" value={`${lost}`} unit="USDC" tone={lost ? "crit" : undefined} sub={`nook ${s.nook.lost} · ledge ${s.ledge.lost}`} /></Link>
         <Link href="/live/inbox?f=attacks"><Kpi label="Attacks blocked" value={`${s.ledge.blocked}`} tone={s.ledge.blocked ? "good" : undefined} sub="by the Guardian" /></Link>
         <Link href="/live/approvals"><Kpi label="Waiting for you" value={`${s.ledge.waiting}`} tone={s.ledge.waiting ? "warn" : undefined} sub={`above the ${s.policy.autoRefundCapUsdc} USDC cap`} /></Link>

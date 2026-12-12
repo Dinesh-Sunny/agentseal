@@ -86,6 +86,7 @@ function Proof() {
               </ul>
             )}
           </Card>
+          <TeeCard />
           <WalletCard />
           <Card title="Agent Passport" hint="What other apps get from verifyAgent()">
             <div className="flex items-center gap-3">
@@ -97,7 +98,7 @@ function Proof() {
               <span className="ml-auto shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-medium text-white" style={{ background: C.good }}>✓ verified</span>
             </div>
             <dl className="mt-3 grid grid-cols-2 gap-y-1.5 rounded-2xl bg-[#f6f6f3] p-3 text-xs">
-              <dt className="text-[#6b6a64]">Key sealed in</dt><dd className="text-right">TEE (mock)</dd>
+              <dt className="text-[#6b6a64]">Key sealed in</dt><dd className="text-right">{s.attestation ? "AMD SEV-SNP (GCP)" : "TEE (mock)"}</dd>
               <dt className="text-[#6b6a64]">Policy hash</dt><dd className="text-right font-mono">{s.policyHash.slice(0, 12)}...</dd>
               <dt className="text-[#6b6a64]">Code hash</dt><dd className="text-right font-mono" title="Mock attestation until Confidential Compute">{s.passport.codeHash.slice(0, 12)}...</dd>
               <dt className="text-[#6b6a64]">AIBOM hash</dt><dd className="text-right font-mono" title={`${s.passport.aibom.models.join(", ")} · ${s.passport.aibom.router}`}>{s.passport.aibomHash.slice(0, 12)}...</dd>
@@ -116,6 +117,39 @@ function Proof() {
         <ThreatModel />
       </Card>
     </>
+  );
+}
+
+/** Where the signing key lives, and the attestation we checked before trusting it. */
+function TeeCard() {
+  const { s } = useLive();
+  if (!s) return null;
+  const a = s.attestation;
+  if (!a)
+    return (
+      <Card title="Sealed key" hint="Confidential VM attestation">
+        <p className="text-sm text-[#6b6a64]">Mock signer in this server. {s.teeConfigured ? `Confidential VM not reachable yet: ${s.teeError ?? "will retry on the next record"}.` : "No Confidential VM configured."}</p>
+      </Card>
+    );
+  const row = (ok: boolean, label: string, note: string) => (
+    <li className="flex items-start gap-2">
+      <span className="mt-0.5 grid size-4 shrink-0 place-items-center rounded-full text-[10px] text-white" style={{ background: ok ? C.good : C.crit }}>{ok ? "✓" : "!"}</span>
+      <span><span className="font-medium">{label}</span> <span className="text-[#6b6a64]">{note}</span></span>
+    </li>
+  );
+  return (
+    <Card title="Sealed key" hint="GCP Confidential VM, AMD SEV-SNP">
+      <ul className="grid gap-2 text-xs">
+        {row(a.bound, "Key made inside the VM", "The SEV-SNP report carries a hash of this exact key.")}
+        {row(a.amd.ok, "AMD signed the report", a.amd.note)}
+        {row(a.google.ok, "Google vouches for the VM", a.google.ok ? `${a.google.instance} · ${a.google.zone}` : a.google.note)}
+      </ul>
+      <dl className="mt-3 grid grid-cols-2 gap-y-1.5 rounded-2xl bg-[#f6f6f3] p-3 text-xs">
+        <dt className="text-[#6b6a64]">Measurement</dt><dd className="text-right font-mono" title={a.measurement}>{a.measurement.slice(0, 16)}...</dd>
+        <dt className="text-[#6b6a64]">Report hash</dt><dd className="text-right font-mono" title={a.reportHash}>{a.reportHash.slice(0, 16)}...</dd>
+        <dt className="text-[#6b6a64]">VM</dt><dd className="text-right">{a.instance} · {a.zone}</dd>
+      </dl>
+    </Card>
   );
 }
 
