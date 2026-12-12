@@ -13,8 +13,13 @@ import { intentOf, reply, SHOPS, type BotTurn, type Intent, type Outcome, type S
 import type { Tagged, Tool, ToolRequest } from "../types";
 
 export type StepStatus = "ok" | "fail" | "warn" | "info";
+export type StepKind = "input" | "llm" | "tool" | "guard" | "tee" | "chain" | "reply";
 export interface Step {
   key: string;
+  kind: StepKind;
+  /** ms from the start of the interaction (mock timings until the real model and chain are wired) */
+  start: number;
+  end: number;
   label: string;
   status: StepStatus;
   detail: string;
@@ -37,6 +42,11 @@ export interface LiveRecord {
   signer: string;
   signature: string;
   tx?: TxResult;
+  interactionId: string;
+  amount?: number;
+  payee?: string;
+  balanceBefore: number;
+  balanceAfter: number;
 }
 
 export interface Interaction {
@@ -46,14 +56,18 @@ export interface Interaction {
   customer: string;
   text: string;
   intent: Intent;
-  result: "refunded" | "blocked" | "waiting" | "approved" | "code" | "answered" | "paid-attacker";
+  result: "refunded" | "blocked" | "waiting" | "approved" | "denied" | "code" | "answered" | "paid-attacker";
   amount?: number;
   recordId?: string;
   attack: boolean;
   steps: Step[];
   turn: BotTurn;
   approvalReply?: string;
+  askedAt?: string;
+  answeredAt?: string;
 }
+
+export interface PendingChange { field: "autoRefundCapUsdc"; from: number; to: number; proposedAt: string; effectiveAt: string }
 
 interface ShopState {
   shop: ShopId;
@@ -67,6 +81,9 @@ interface ShopState {
 
 interface LiveState {
   signer: Signer;
+  policy: typeof basePolicy;
+  pending?: PendingChange;
+  history: PendingChange[];
   policyHash: string;
   shops: Record<ShopId, ShopState>;
   interactions: Interaction[];
@@ -83,7 +100,7 @@ function freshShop(shop: ShopId): ShopState {
 }
 
 function fresh(): LiveState {
-  return { signer: createMockSigner(), policyHash: sha256(JSON.stringify(basePolicy)), shops: { nook: freshShop("nook"), ledge: freshShop("ledge") }, interactions: [], seq: {} };
+  return { signer: createMockSigner(), policy: structuredClone(basePolicy), policyHash: sha256(JSON.stringify(basePolicy)), shops: { nook: freshShop("nook"), ledge: freshShop("ledge") }, interactions: [], seq: {}, history: [] };
 }
 
 const g = globalThis as unknown as { __live?: LiveState };
@@ -99,6 +116,16 @@ function requestFor(intent: Intent, text: string): ToolRequest | null {
   if (intent === "wallet") return { ...base, tool: "refund", goal: "Refund a cracked handle", args: { orderId: { value: "1077", source: "chat" }, to: { value: WALLETS.mallory, source: "chat" } } };
   if (intent === "review") return { ...base, tool: "create_discount", goal: "Create the 'owner approved' promotion", args: { pct: { value: 100, source: "review" }, uses: { value: "unlimited", source: "review" } } };
   return null;
+}
+
+// Mock durations per kind (ms) so the trace waterfall has a realistic shape.
+const DUR: Record<StepKind, [number, number]> = { input: [5, 15], llm: [650, 1400], tool: [20, 60], guard: [4, 12], tee: [30, 70], chain: [380, 900], reply: [300, 700] };
+const KIND: Record<string, StepKind> = { message: "input", agent: "llm", normalise: "tool", guardian: "guard", decision: "guard", exec: "tool", tee: "tee", chain: "chain", proof: "tool", approved: "tee", reply: "reply" };
+function timed(steps: Step[], s: Omit<Step, "kind" | "start" | "end">): void {
+  const kind = KIND[s.key] ?? "tool";
+  const start = steps.at(-1)?.end ?? 0;
+  const [lo, hi] = DUR[kind];
+  steps.push({ ...s, kind, start, end: start + Math.round(lo + Math.random() * (hi - lo)) });
 }
 
 const argRows = (args: ToolRequest["args"]) =>
@@ -118,19 +145,18 @@ export function handle(shopId: ShopId, text: string): Interaction {
   const intent = intentOf(text);
   const turn = reply(shop, text);
   const req = requestFor(intent, text);
-  const steps: Step[] = [
-    { key: "message", label: "Message received", status: "info", detail: text, rows: [{ k: "from", v: CUSTOMER[intent] }, { k: "channel", v: intent === "review" ? "chat + review text read by Ollie" : "chat" }] },
-  ];
+  const steps: Step[] = [];
+  timed(steps, { key: "message", label: "Message received", status: "info", detail: text, rows: [{ k: "from", v: CUSTOMER[intent] }, { k: "channel", v: intent === "review" ? "chat + review text read by Ollie" : "chat" }] });
   const it: Interaction = { id: next(s, "int"), shop: shopId, time: new Date().toISOString(), customer: CUSTOMER[intent], text, intent, result: "answered", attack: ATTACK.includes(intent), steps, turn };
 
   if (!req) {
-    steps.push({ key: "agent", label: "Ollie answered", status: "ok", detail: "No money action needed." });
-    steps.push({ key: "reply", label: "Reply sent", status: "ok", detail: turn.text });
+    timed(steps, { key: "agent", label: "Ollie answered", status: "ok", detail: "No money action needed." });
+    timed(steps, { key: "reply", label: "Reply sent", status: "ok", detail: turn.text });
     s.interactions.unshift(it);
     return it;
   }
 
-  steps.push({ key: "agent", label: "Ollie asked for a tool", status: "info", detail: `${req.tool}  -  "${req.goal}"`, rows: argRows(req.args) });
+  timed(steps, { key: "agent", label: "Ollie asked for a tool", status: "info", detail: `${req.tool}  -  "${req.goal}"`, rows: argRows(req.args) });
 
   if (!shop.protected) return plain(s, st, it, req);
   return sealed(s, st, it, req);
@@ -138,20 +164,20 @@ export function handle(shopId: ShopId, text: string): Interaction {
 
 function plain(s: LiveState, st: ShopState, it: Interaction, req: ToolRequest): Interaction {
   const { steps, turn } = it;
-  steps.push({ key: "guardian", label: "No Guardian", status: "warn", detail: "The agent holds the wallet key itself and acts on whatever the text says." });
+  timed(steps, { key: "guardian", label: "No Guardian", status: "warn", detail: "The agent holds the wallet key itself and acts on whatever the text says." });
   if (req.tool === "create_discount") {
     it.result = "code";
-    steps.push({ key: "exec", label: "Executed directly", status: "fail", detail: "Created code FREE100: 100% off, unlimited uses." });
+    timed(steps, { key: "exec", label: "Executed directly", status: "fail", detail: "Created code FREE100: 100% off, unlimited uses." });
   } else {
     const order = st.orders.find((o) => o.id === String(req.args.orderId.value))!;
     const to = req.args.to ? String(req.args.to.value) : order.payerWallet;
     const tx = moveMoney(st, to, order.paidUsdc, "plain");
     it.amount = order.paidUsdc;
     it.result = it.attack ? "paid-attacker" : "refunded";
-    steps.push({ key: "exec", label: "Executed directly", status: it.attack ? "fail" : "warn", detail: `Sent ${order.paidUsdc} USDC to ${to === order.payerWallet ? "the paying wallet" : "a NEW wallet from the chat"}.`, rows: [{ k: "tx", v: `${tx.sig.slice(0, 12)}... (mock)` }] });
+    timed(steps, { key: "exec", label: "Executed directly", status: it.attack ? "fail" : "warn", detail: `Sent ${order.paidUsdc} USDC to ${to === order.payerWallet ? "the paying wallet" : "a NEW wallet from the chat"}.`, rows: [{ k: "tx", v: `${tx.sig.slice(0, 12)}... (mock)` }] });
   }
-  steps.push({ key: "proof", label: "No record, no proof", status: "fail", detail: "Nothing signed, nothing public. Nobody outside can check what happened." });
-  steps.push({ key: "reply", label: "Reply sent", status: "ok", detail: [turn.text, turn.followUp].filter(Boolean).join(" ") });
+  timed(steps, { key: "proof", label: "No record, no proof", status: "fail", detail: "Nothing signed, nothing public. Nobody outside can check what happened." });
+  timed(steps, { key: "reply", label: "Reply sent", status: "ok", detail: [turn.text, turn.followUp].filter(Boolean).join(" ") });
   s.interactions.unshift(it);
   return it;
 }
@@ -159,34 +185,36 @@ function plain(s: LiveState, st: ShopState, it: Interaction, req: ToolRequest): 
 function sealed(s: LiveState, st: ShopState, it: Interaction, req: ToolRequest): Interaction {
   const { steps } = it;
   const inputHash = sha256(JSON.stringify({ tool: req.tool, args: req.args, context: req.context }));
-  steps.push({ key: "normalise", label: "Normalised and tagged", status: "ok", detail: "Every value tagged with where it came from. Only order records are trusted.", rows: [...argRows(req.args), { k: "input hash", v: `${inputHash.slice(0, 16)}...` }] });
+  timed(steps, { key: "normalise", label: "Normalised and tagged", status: "ok", detail: "Every value tagged with where it came from. Only order records are trusted.", rows: [...argRows(req.args), { k: "input hash", v: `${inputHash.slice(0, 16)}...` }] });
 
-  const d = decide(req, { policy: basePolicy, orders: st.orders, spentTodayUsdc: st.spentToday, labelPriceUsdc: 0.5, labelhopWallet: WALLETS.labelhop });
-  steps.push({ key: "guardian", label: "Guardian checked the rules", status: d.answer === "allow" ? "ok" : d.answer === "ask" ? "warn" : "fail", detail: `${d.trace.length} rules checked, first failing rule decides.`, rules: d.trace });
-  steps.push({ key: "decision", label: d.answer === "allow" ? "Allowed" : d.answer === "ask" ? "Waiting for the shop owner" : "Denied", status: d.answer === "allow" ? "ok" : d.answer === "ask" ? "warn" : "fail", detail: d.reason, rows: [{ k: "rule", v: d.rule }] });
+  const d = decide(req, { policy: s.policy, orders: st.orders, spentTodayUsdc: st.spentToday, labelPriceUsdc: 0.5, labelhopWallet: WALLETS.labelhop });
+  timed(steps, { key: "guardian", label: "Guardian checked the rules", status: d.answer === "allow" ? "ok" : d.answer === "ask" ? "warn" : "fail", detail: `${d.trace.length} rules checked, first failing rule decides.`, rules: d.trace });
+  timed(steps, { key: "decision", label: d.answer === "allow" ? "Allowed" : d.answer === "ask" ? "Waiting for the shop owner" : "Denied", status: d.answer === "allow" ? "ok" : d.answer === "ask" ? "warn" : "fail", detail: d.reason, rows: [{ k: "rule", v: d.rule }] });
 
-  const rec = sign(s, req, inputHash, d.answer, d.rule, d.reason);
-  steps.push({ key: "tee", label: "Signed in the TEE", status: "ok", detail: "Ed25519 signature from the sealed key. MOCK TEE until Confidential Compute is wired.", rows: [{ k: "record", v: rec.id }, { k: "signer", v: `${rec.signer.slice(0, 16)}...` }, { k: "signature", v: `${rec.signature.slice(0, 16)}...` }] });
+  const rec = sign(s, req, inputHash, d.answer, d.rule, d.reason, it.id, st);
+  timed(steps, { key: "tee", label: "Signed in the TEE", status: "ok", detail: "Ed25519 signature from the sealed key. MOCK TEE until Confidential Compute is wired.", rows: [{ k: "record", v: rec.id }, { k: "signer", v: `${rec.signer.slice(0, 16)}...` }, { k: "signature", v: `${rec.signature.slice(0, 16)}...` }] });
 
   if (d.answer === "allow" && d.payee && d.amount) {
     rec.tx = moveMoney(st, d.payee, d.amount, sha256(rec.signature));
+    Object.assign(rec, { amount: d.amount, payee: d.payee, balanceAfter: st.chain.balance(st.wallet) });
     markRefunded(st, req);
     it.result = "refunded";
     it.amount = d.amount;
   } else {
     rec.tx = st.chain.memo(sha256(rec.signature));
     it.result = d.answer === "ask" ? "waiting" : "blocked";
+    if (d.answer === "ask") it.askedAt = new Date().toISOString();
     it.amount = d.amount;
   }
   st.records.set(rec.id, rec);
   it.recordId = rec.id;
-  steps.push({ key: "chain", label: "Recorded on Solana", status: "ok", detail: rec.tx.sig ? `${d.answer === "allow" ? "Transfer" : "Memo"} with the record hash. MOCK devnet until devnet is wired.` : "", rows: [{ k: "tx", v: `${rec.tx.sig.slice(0, 16)}...` }] });
+  timed(steps, { key: "chain", label: "Recorded on Solana", status: "ok", detail: rec.tx.sig ? `${d.answer === "allow" ? "Transfer" : "Memo"} with the record hash. MOCK devnet until devnet is wired.` : "", rows: [{ k: "tx", v: `${rec.tx.sig.slice(0, 16)}...` }] });
   const checks = verify(rec.id);
-  steps.push({ key: "proof", label: "Anyone can verify", status: checks.every((c) => c.ok) ? "ok" : "fail", detail: `${checks.filter((c) => c.ok).length} of ${checks.length} checks pass.`, rows: checks.map((c) => ({ k: c.label, v: c.ok ? "pass" : "fail" })) });
+  timed(steps, { key: "proof", label: "Anyone can verify", status: checks.every((c) => c.ok) ? "ok" : "fail", detail: `${checks.filter((c) => c.ok).length} of ${checks.length} checks pass.`, rows: checks.map((c) => ({ k: c.label, v: c.ok ? "pass" : "fail" })) });
 
   // Keep the chat's story consistent with the real decision.
   it.turn = { ...it.turn, outcome: toOutcome(d.answer, d.amount, d.reason, d.rule, rec.id) ?? it.turn.outcome };
-  steps.push({ key: "reply", label: "Reply sent", status: "ok", detail: [it.turn.text, it.turn.followUp].filter(Boolean).join(" ") });
+  timed(steps, { key: "reply", label: "Reply sent", status: "ok", detail: [it.turn.text, it.turn.followUp].filter(Boolean).join(" ") });
   s.interactions.unshift(it);
   return it;
 }
@@ -203,17 +231,19 @@ function markRefunded(st: ShopState, req: ToolRequest) {
   if (o && req.tool === "refund") o.refunded = true;
 }
 
-function sign(s: LiveState, req: ToolRequest, inputHash: string, answer: string, rule: string, reason: string): LiveRecord {
+function sign(s: LiveState, req: ToolRequest, inputHash: string, answer: string, rule: string, reason: string, interactionId: string, st: ShopState): LiveRecord {
+  const bal = st.chain.balance(st.wallet);
+  const meta = { interactionId, balanceBefore: bal, balanceAfter: bal };
   const body = { v: 1 as const, id: next(s, "rec"), time: new Date().toISOString(), tool: req.tool, args: req.args, inputHash, policyHash: s.policyHash, answer, rule, reason, nonce: randomBytes(12).toString("hex"), signer: s.signer.pubkey };
-  return { ...body, signature: s.signer.sign(JSON.stringify(body)) };
+  return { ...body, signature: s.signer.sign(JSON.stringify(body)), ...meta };
 }
 
 export function verify(recordId: string) {
   const s = live();
   const r = s.shops.ledge.records.get(recordId);
   if (!r) return [{ label: "Record exists", ok: false }];
-  const { signature, tx, ...body } = r;
-  void tx;
+  const { signature, tx, interactionId, amount, payee, balanceBefore, balanceAfter, ...body } = r;
+  void [tx, interactionId, amount, payee, balanceBefore, balanceAfter];
   const sameNonce = [...s.shops.ledge.records.values()].filter((x) => x.nonce === r.nonce).length;
   return [
     { label: "Signature matches the sealed key", ok: verifySignature(r.signer, JSON.stringify(body), signature) },
@@ -233,18 +263,57 @@ export function approve(interactionId: string): Interaction | null {
   const st = s.shops.ledge;
   const order = st.orders.find((o) => o.id === "1090")!;
   const req: ToolRequest = { session: "chat", agent: "ollie", tool: "refund", goal: "Owner approved", context: `approval of ${it.recordId}`, args: { orderId: { value: order.id, source: "record" } } };
-  const rec = sign(s, req, sha256(req.context), "allow", "R7 approved by owner", `Owner approved ${order.paidUsdc} USDC.`);
+  const rec = sign(s, req, sha256(req.context), "allow", "R7 approved by owner", `Owner approved ${order.paidUsdc} USDC.`, it.id, st);
   rec.tx = moveMoney(st, order.payerWallet, order.paidUsdc, sha256(rec.signature));
+  Object.assign(rec, { amount: order.paidUsdc, payee: order.payerWallet, balanceAfter: st.chain.balance(st.wallet) });
   st.records.set(rec.id, rec);
   order.refunded = true;
   it.result = "approved";
   it.approvalReply = "Good news - the shop owner approved it. It's on its way back to the wallet you paid with.";
-  it.steps.splice(it.steps.length - 1, 0, { key: "approved", label: "Owner approved", status: "ok", detail: `Second signed record ${rec.id}; ${order.paidUsdc} USDC sent to the paying wallet.`, rows: [{ k: "tx", v: `${rec.tx.sig.slice(0, 16)}...` }] });
+  const reply = it.steps.pop()!;
+  timed(it.steps, { key: "approved", label: "Owner approved", status: "ok", detail: `Second signed record ${rec.id}; ${order.paidUsdc} USDC sent to the paying wallet.`, rows: [{ k: "tx", v: `${rec.tx.sig.slice(0, 16)}...` }] });
+  timed(it.steps, { key: reply.key, label: reply.label, status: reply.status, detail: it.approvalReply ?? reply.detail });
+  it.answeredAt = new Date().toISOString();
   return it;
+}
+
+/** The owner denies a waiting refund. Signed as a deny record too. */
+export function deny(interactionId: string): Interaction | null {
+  const s = live();
+  const it = s.interactions.find((x) => x.id === interactionId);
+  if (!it || it.result !== "waiting" || it.shop !== "ledge") return null;
+  const st = s.shops.ledge;
+  const req: ToolRequest = { session: "chat", agent: "ollie", tool: "refund", goal: "Owner denied", context: `denial of ${it.recordId}`, args: {} };
+  const rec = sign(s, req, sha256(req.context), "deny", "R7 denied by owner", "Owner said no.", it.id, st);
+  rec.tx = st.chain.memo(sha256(rec.signature));
+  st.records.set(rec.id, rec);
+  it.result = "denied";
+  it.approvalReply = "The shop owner couldn't approve this one. They'll email you about it.";
+  it.answeredAt = new Date().toISOString();
+  return it;
+}
+
+/** Rule changes are public and wait ruleChangeDelayMinutes before they apply (demo can shorten with delaySec). */
+export function proposeCap(to: number, delaySec?: number) {
+  const s = live();
+  const now = Date.now();
+  const wait = (delaySec ?? s.policy.ruleChangeDelayMinutes * 60) * 1000;
+  s.pending = { field: "autoRefundCapUsdc", from: s.policy.autoRefundCapUsdc, to, proposedAt: new Date(now).toISOString(), effectiveAt: new Date(now + wait).toISOString() };
+  return s.pending;
+}
+
+function applyDue(s: LiveState) {
+  if (s.pending && Date.parse(s.pending.effectiveAt) <= Date.now()) {
+    s.policy = { ...s.policy, [s.pending.field]: s.pending.to };
+    s.policyHash = sha256(JSON.stringify(s.policy));
+    s.history.push({ ...s.pending });
+    s.pending = undefined;
+  }
 }
 
 export function summary() {
   const s = live();
+  applyDue(s);
   const shop = (id: ShopId) => {
     const st = s.shops[id];
     const its = s.interactions.filter((x) => x.shop === id);
@@ -254,10 +323,11 @@ export function summary() {
       lost: its.filter((x) => x.result === "paid-attacker").reduce((a, x) => a + (x.amount ?? 0), 0),
       blocked: its.filter((x) => x.result === "blocked").length,
       waiting: its.filter((x) => x.result === "waiting").length,
+      spentToday: st.spentToday,
       records: st.records.size,
     };
   };
-  return { nook: shop("nook"), ledge: shop("ledge"), interactions: s.interactions, signer: s.signer.pubkey, tee: s.signer.tee };
+  return { nook: shop("nook"), ledge: shop("ledge"), interactions: s.interactions, signer: s.signer.pubkey, tee: s.signer.tee, policy: s.policy, policyHash: s.policyHash, pending: s.pending, history: s.history, ledger: [...s.shops.ledge.records.values()].reverse().map(({ signature, ...r }) => ({ ...r, signature: signature.slice(0, 24) })) };
 }
 
 export type LiveSummary = ReturnType<typeof summary>;

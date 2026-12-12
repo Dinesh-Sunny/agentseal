@@ -7,6 +7,7 @@ const eslintConfig = defineConfig([
   ...nextTs,
   // Override default ignores of eslint-config-next.
   globalIgnores([
+    "src/components/aui/**", // vendored affectUI (MIT), kept unmodified
     // Default ignores of eslint-config-next:
     ".next/**",
     "out/**",

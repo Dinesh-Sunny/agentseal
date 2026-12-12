@@ -21,7 +21,9 @@ Hackathon: ComputeWorks Track 3 (Verifiable AI Agents), 12 Dec 2026. Spec + rule
 | `src/components/chat/` | shop chat | full-screen Ollie chat; `script.ts` = keyword replies + `intentOf()` |
 | `src/lib/live/engine.ts` | live engine | per-shop state; each chat message = Interaction with lifecycle Steps (nook plain, ledge Guardian+sign+record) |
 | `src/app/api/agent/route.ts` | live API | POST send/summary/status/approve/reset |
-| `src/app/live` + `src/components/live/` | owner dashboard | KPIs, recharts charts, feed, lifecycle timeline, approve. Palette: nook #d9531e, ledge #1f8a63 (validated) |
+| `src/app/live/*` | owner dashboard, 6 pages | Overview, Inbox (`?f=&rule=`), Run `/live/run/[id]`, Approvals, Policy, Proof (`?id=rec-x`). One poll in `LiveProvider` |
+| `src/components/live/` | dashboard parts | our builds of affectUI Pro patterns read from their docs: TraceWaterfall, GuardrailFunnel, ApprovalCard, BlockedOnYou, AgentLedger, AutonomyDial, ThreatModel. Palette: nook #d9531e, ledge #1f8a63 (validated) |
+| `src/components/aui/` | vendored affectUI free (MIT) | unmodified copies, eslint-ignored. Do not edit - wrap instead |
 
 ## Run
 Demo screens: `/shop/nook`, `/shop/ledge` (chat), `/live` (dashboard, open on a second screen). Old 3-panel demo stays at `/`.

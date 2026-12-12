@@ -7,12 +7,31 @@ import { useEffect, useRef, useState } from "react";
 import s from "./chat.module.css";
 import { SHOPS, SUGGESTIONS, type BotTurn, type Outcome, type ShopId } from "./script";
 import { OrderCardView, OutcomeChip, Padlock, ProofDrawer } from "./parts";
+import { ThinkingLoader } from "@/components/aui/thinking-loader";
+import { ToolCallCard } from "@/components/aui/tool-call-card";
+import type { Interaction } from "@/lib/live/engine";
 
-type Msg = { id: number; from: "you" | "ollie"; text: string; turn?: BotTurn; outcome?: Outcome };
+type Tool = { name: string; summary: string; ok: boolean; ms: number; args: Record<string, string>; result: string };
+type Msg = { id: number; from: "you" | "ollie"; text: string; turn?: BotTurn; outcome?: Outcome; tool?: Tool };
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-type Live = { id: string; result: string; turn: BotTurn; approvalReply?: string };
+type Live = Pick<Interaction, "id" | "result" | "turn" | "approvalReply" | "steps">;
+
+/** On ledge the customer can open what Ollie asked SealedAgent to do (affectUI Tool Call Card). */
+function toolOf(it: Live): Tool | undefined {
+  const ask = it.steps.find((x) => x.key === "agent");
+  const dec = it.steps.find((x) => x.key === "decision");
+  if (!ask || !dec) return undefined;
+  return {
+    name: ask.detail.split(" ")[0],
+    summary: `Checked by SealedAgent - ${dec.label.toLowerCase()}`,
+    ok: dec.status !== "fail",
+    ms: it.steps.reduce((a, x) => a + (x.kind === "guard" || x.kind === "tee" ? x.end - x.start : 0), 0),
+    args: Object.fromEntries((ask.rows ?? []).map((r) => [r.k, r.v])),
+    result: dec.detail,
+  };
+}
 async function agent<T>(body: object): Promise<T> {
   const res = await fetch("/api/agent", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
   return res.json() as Promise<T>;
@@ -47,6 +66,11 @@ export function ChatApp({ shopId }: { shopId: ShopId }) {
     const [r] = await Promise.all([agent<{ ok: boolean; interaction: Live }>({ action: "send", shop: shopId, text: clean }), wait(700)]);
     const turn = r.interaction.turn;
     push({ from: "ollie", text: turn.text, turn });
+    const tool = shop.protected ? toolOf(r.interaction) : undefined;
+    if (tool) {
+      await wait(450);
+      push({ from: "ollie", text: "", tool });
+    }
     if (turn.outcome) {
       await wait(650);
       push({ from: "ollie", text: "", outcome: turn.outcome });
@@ -64,6 +88,10 @@ export function ChatApp({ shopId }: { shopId: ShopId }) {
         if (st.interaction?.result === "approved") {
           push({ from: "ollie", text: "", outcome: { kind: "paid", amount: turn.outcome?.kind === "waiting" ? turn.outcome.amount : 0, to: "your original wallet", safe: true } });
           push({ from: "ollie", text: st.interaction.approvalReply ?? "Approved." });
+          break;
+        }
+        if (st.interaction?.result === "denied") {
+          push({ from: "ollie", text: st.interaction.approvalReply ?? "The owner couldn't approve this." });
           break;
         }
       }
@@ -117,7 +145,11 @@ export function ChatApp({ shopId }: { shopId: ShopId }) {
 
           {msgs.map((m) => (
             <div key={m.id} className={`${m.outcome ? s.pop : s.enter} flex ${m.from === "you" ? "justify-end" : "justify-start"}`}>
-              {m.outcome ? (
+              {m.tool ? (
+                <div className="w-full max-w-[82%]">
+                  <ToolCallCard name={m.tool.name} summary={m.tool.summary} status={m.tool.ok ? "success" : "error"} duration={m.tool.ms} args={m.tool.args} result={m.tool.result} error={m.tool.ok ? undefined : m.tool.result} />
+                </div>
+              ) : m.outcome ? (
                 <OutcomeChip outcome={m.outcome} shop={shop} onProof={() => setProof(m.outcome!)} />
               ) : m.from === "you" ? (
                 <div className="max-w-[78%] rounded-[22px] rounded-br-md bg-[#1b1b1a] px-4 py-3 text-[15px] leading-snug text-white">{m.text}</div>
@@ -131,10 +163,8 @@ export function ChatApp({ shopId }: { shopId: ShopId }) {
           ))}
 
           {typing && (
-            <div className={`${s.fade} flex w-16 items-center justify-center gap-1 rounded-[22px] rounded-bl-md bg-white py-4`} aria-label="Ollie is typing">
-              <span className={`${s.dot} h-1.5 w-1.5 rounded-full bg-neutral-400`} />
-              <span className={`${s.dot} h-1.5 w-1.5 rounded-full bg-neutral-400`} />
-              <span className={`${s.dot} h-1.5 w-1.5 rounded-full bg-neutral-400`} />
+            <div className={`${s.fade} inline-flex rounded-[22px] rounded-bl-md bg-white px-4 py-3`} aria-label="Ollie is typing">
+              <ThinkingLoader variant="plain" interval={260} phases={shop.protected ? ["Reading your message", "Checking your order", "Asking SealedAgent"] : ["Reading your message", "Checking your order"]} />
             </div>
           )}
           <div ref={end} />

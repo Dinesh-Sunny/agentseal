@@ -65,7 +65,7 @@ export function OutcomesChart({ s }: { s: LiveSummary }) {
 }
 
 /** Which Guardian rule stopped or paused each ledge action. */
-export function RuleHits({ s }: { s: LiveSummary }) {
+export function RuleHits({ s, onPick }: { s: LiveSummary; onPick?: (rule: string) => void }) {
   const hits = new Map<string, number>();
   for (const it of s.interactions.filter((x) => x.shop === "ledge")) {
     const failed = it.steps.find((st) => st.rules)?.rules?.find((r) => !r.ok);
@@ -79,7 +79,7 @@ export function RuleHits({ s }: { s: LiveSummary }) {
         <XAxis type="number" hide allowDecimals={false} />
         <YAxis type="category" dataKey="rule" {...axis} width={150} />
         <Tooltip {...tip} formatter={(v) => [`${v} times`, "fired"]} />
-        <Bar dataKey="n" fill={C.ledge} radius={[0, 4, 4, 0]} maxBarSize={18} isAnimationActive={false} label={{ position: "right", fill: C.text2, fontSize: 11 }} />
+        <Bar dataKey="n" fill={C.ledge} radius={[0, 4, 4, 0]} maxBarSize={18} isAnimationActive={false} cursor={onPick ? "pointer" : undefined} onClick={(d) => onPick?.(String((d as { payload?: { rule?: string } }).payload?.rule ?? ""))} label={{ position: "right", fill: C.text2, fontSize: 11 }} />
       </BarChart>
     </ResponsiveContainer>
   );

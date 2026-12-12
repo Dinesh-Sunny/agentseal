@@ -1,0 +1,98 @@
+"use client";
+// Proof: the signed ledger, a verifier anyone can run, the Agent Passport, and the data-flow map.
+
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
+import { ThinkingLoader } from "@/components/aui/thinking-loader";
+import { AgentLedger } from "@/components/live/AgentLedger";
+import { agent, useLive } from "@/components/live/LiveProvider";
+import { C } from "@/components/live/charts";
+import { ThreatModel } from "@/components/live/ThreatModel";
+import { Card, PageHead } from "@/components/live/ui";
+
+export default function Page() {
+  return (
+    <Suspense>
+      <Proof />
+    </Suspense>
+  );
+}
+
+type Check = { label: string; ok: boolean };
+
+function Proof() {
+  const { s } = useLive();
+  const q = useSearchParams();
+  const router = useRouter();
+  const id = q.get("id") ?? undefined;
+  const [checks, setChecks] = useState<Check[] | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!id) return;
+    let on = true;
+    new Promise((r) => setTimeout(r, 1400)) // let the checks play out visibly
+      .then(() => agent<{ checks?: Check[] }>({ action: "verify", recordId: id }))
+      .then((r) => on && (setChecks(r.checks ?? []), setBusy(false)));
+    return () => {
+      on = false;
+    };
+  }, [id]);
+
+  if (!s) return null;
+  const verify = (rid: string) => {
+    setBusy(true);
+    setChecks(null);
+    router.replace(`/live/proof?id=${rid}`);
+  };
+
+  return (
+    <>
+      <PageHead title="Proof" sub="Every decision is signed inside the TEE and recorded on Solana. Anyone can check it - no need to trust us." />
+      <section className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_380px]">
+        <Card title="Ledger" hint="ledge's signed decisions, newest first. Hover to see records from the same chat.">
+          <AgentLedger entries={s.ledger} onVerify={verify} selected={id} />
+        </Card>
+        <div className="grid content-start gap-5">
+          <Card title="Verify a record" hint={id ? `Checking ${id}` : "Pick Verify on any ledger row"}>
+            {!id ? (
+              <p className="rounded-2xl bg-[#f6f6f3] p-4 text-sm text-[#6b6a64]">Six checks, run by anyone: signature, attested key, live policy, nonce, input hash, on-chain proof.</p>
+            ) : busy || !checks ? (
+              <div className="py-6"><ThinkingLoader phases={["Fetching record", "Checking signature", "Checking attested key", "Matching policy hash", "Finding it on Solana"]} interval={280} /></div>
+            ) : (
+              <ul className="grid gap-1.5">
+                {checks.map((c) => (
+                  <li key={c.label} className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm" style={{ background: c.ok ? "#f3f8f4" : "#fdf1f1" }}>
+                    <span className="font-bold" style={{ color: c.ok ? C.good : C.crit }}>{c.ok ? "✓" : "✕"}</span>
+                    {c.label}
+                  </li>
+                ))}
+                <li className="mt-1 text-center text-xs font-semibold" style={{ color: checks.every((c) => c.ok) ? C.good : C.crit }}>{checks.filter((c) => c.ok).length} of {checks.length} pass</li>
+              </ul>
+            )}
+          </Card>
+          <Card title="Agent Passport" hint="What other apps get from verifyAgent()">
+            <div className="flex items-center gap-3">
+              <div className="grid size-10 shrink-0 place-items-center rounded-full text-sm font-semibold text-white" style={{ background: C.ledge }}>O</div>
+              <div className="min-w-0">
+                <div className="text-sm font-semibold">Ollie @ ledge</div>
+                <div className="truncate font-mono text-[11px] text-[#6b6a64]">{s.signer}</div>
+              </div>
+              <span className="ml-auto shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-medium text-white" style={{ background: C.good }}>✓ verified</span>
+            </div>
+            <dl className="mt-3 grid grid-cols-2 gap-y-1.5 rounded-2xl bg-[#f6f6f3] p-3 text-xs">
+              <dt className="text-[#6b6a64]">Key sealed in</dt><dd className="text-right">TEE (mock)</dd>
+              <dt className="text-[#6b6a64]">Policy hash</dt><dd className="text-right font-mono">{s.policyHash.slice(0, 12)}...</dd>
+              <dt className="text-[#6b6a64]">Signed records</dt><dd className="text-right tabular-nums">{s.ledge.records}</dd>
+              <dt className="text-[#6b6a64]">Attacks blocked</dt><dd className="text-right tabular-nums">{s.ledge.blocked}</dd>
+            </dl>
+            <p className="mt-3 rounded-2xl border border-dashed border-[#dcdbd5] p-3 text-xs text-[#6b6a64]">nook has no passport - no app can check what its agent will do.</p>
+          </Card>
+        </div>
+      </section>
+      <Card title="Where the data goes" hint="Click a box or a flow square. ! = untrusted text, lock = protected. The dot traces one refund.">
+        <ThreatModel />
+      </Card>
+    </>
+  );
+}
