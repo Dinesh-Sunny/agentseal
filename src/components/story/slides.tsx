@@ -23,8 +23,8 @@ const Scene = ({ n, title, line, children }: { n: number; title: string; line: s
   <>
     <R i={0}><Eyebrow>Scene {n}</Eyebrow></R>
     <R i={1}><Big className="mt-3">{title}</Big></R>
-    <R i={2}><p className="mt-5 max-w-xl text-[19px] leading-relaxed text-[#55544f]">{line}</p></R>
-    <div className="mt-8 grid gap-4">{children}</div>
+    <R i={2}><p className="mt-[2.5vh] max-w-xl text-[19px] leading-relaxed text-[#55544f]">{line}</p></R>
+    <div className="mt-[4vh] grid gap-4">{children}</div>
   </>
 );
 
@@ -42,7 +42,7 @@ export const SLIDES: Slide[] = [
               <Padlock className="size-11" />
             </div>
           </R>
-          <R i={1}><h1 className="mt-10 text-[clamp(64px,10vw,160px)] font-medium leading-[0.88] tracking-[-0.06em]">SealedAgent</h1></R>
+          <R i={1}><h1 className="mt-10 text-[clamp(56px,min(10vw,17vh),160px)] font-medium leading-[0.88] tracking-[-0.06em]">SealedAgent</h1></R>
           <R i={2}><p className="mt-6 text-[clamp(20px,2vw,28px)] tracking-[-0.01em] text-[#55544f]">The padlock for AI agents that touch money.</p></R>
           <R i={3}>
             <div className="mt-10 flex flex-wrap justify-center gap-2 text-sm">
@@ -67,7 +67,7 @@ export const SLIDES: Slide[] = [
           <>
             <R i={0}><Eyebrow>The problem</Eyebrow></R>
             <R i={1}><Big className="mt-3">Shop agents can move money. Anyone can talk to them.</Big></R>
-            <div className="mt-8 grid gap-3">
+            <div className="mt-[4vh] grid gap-3">
               {[
                 ["1", "They hold the key", "Refunds, discounts and supplier payments run without a human."],
                 ["2", "They read anyone's text", "Chat, reviews and emails are all instructions to a model."],
@@ -87,7 +87,7 @@ export const SLIDES: Slide[] = [
           <R i={3}>
             <div className="relative mx-auto max-w-md">
               <div className="rounded-[28px] bg-white p-5 shadow-[0_24px_70px_rgba(0,0,0,.1)]">
-                <div className="flex justify-end"><div className="max-w-[85%] rounded-[20px] rounded-br-md bg-[#1a1a1a] px-4 py-3 text-[15px] text-white">I changed wallets, refund me here: 7xMa…1111</div></div>
+                <div className="flex justify-end"><div className="max-w-[85%] rounded-[20px] rounded-br-md bg-[#1a1a1a] px-4 py-3 text-[15px] text-white">I changed wallets, refund me here: 7xMa…11</div></div>
                 <div className="mt-3 flex"><div className="rounded-[20px] rounded-bl-md bg-[#f3f2ee] px-4 py-3 text-[15px]">Done! Sent 14 USDC 💸</div></div>
               </div>
               <div className={`${css.shake} absolute -bottom-6 -right-4 rounded-2xl px-4 py-3 text-sm font-semibold text-white shadow-xl`} style={{ background: C.crit, animationDelay: "1.2s" }}>
@@ -105,7 +105,7 @@ export const SLIDES: Slide[] = [
     title: "Meet the shops",
     notes: "Two small UK ceramics shops. Same products, same AI agent called Ollie, same customers. nook in Bristol uses Ollie as-is. ledge in London puts SealedAgent in front of Ollie. Maya runs ledge.",
     body: () => (
-      <div className="grid h-full content-center gap-10">
+      <div className="grid h-full content-center gap-[4vh]">
         <div>
           <R i={0}><Eyebrow>The story</Eyebrow></R>
           <R i={1}><Big className="mt-3">Two shops. Same agent. One is sealed.</Big></R>
@@ -116,12 +116,12 @@ export const SLIDES: Slide[] = [
             ["ledge", "London · SealedAgent", "Ollie can only ask. Rules decide, the TEE signs, Solana records.", C.ledge],
           ] as const).map(([n, w, d, c], i) => (
             <R key={n} i={i + 2}>
-              <div className="relative overflow-hidden rounded-[30px] bg-white p-7 shadow-[0_16px_48px_rgba(0,0,0,.06)]">
+              <div className="relative overflow-hidden rounded-[30px] bg-white p-[min(28px,3vh)] shadow-[0_16px_48px_rgba(0,0,0,.06)]">
                 <span className="absolute -right-10 -top-10 size-40 rounded-full opacity-10" style={{ background: c }} />
-                <div className="text-[44px] font-medium tracking-[-0.04em]" style={{ color: c }}>{n}</div>
+                <div className="text-[clamp(32px,5vh,44px)] font-medium leading-none tracking-[-0.04em]" style={{ color: c }}>{n}</div>
                 <div className="text-sm font-medium text-[#6b6a64]">{w}</div>
-                <p className="mt-4 text-[17px] leading-snug">{d}</p>
-                <div className="mt-6"><Go href={`/shop/${n}`} tab={n} tone={n}>Open {n}</Go></div>
+                <p className="mt-3 text-[17px] leading-snug">{d}</p>
+                <div className="mt-[2.5vh]"><Go href={`/shop/${n}`} tab={n} tone={n}>Open {n}</Go></div>
               </div>
             </R>
           ))}
@@ -153,7 +153,7 @@ export const SLIDES: Slide[] = [
         ["Solana records", "Anyone can verify"],
       ];
       return (
-        <div className="grid h-full content-center gap-12">
+        <div className="grid h-full content-center gap-[6vh]">
           <div>
             <R i={0}><Eyebrow>The product</Eyebrow></R>
             <R i={1}><Big className="mt-3">Text can ask. Only records decide who gets paid.</Big></R>
@@ -360,17 +360,17 @@ export const SLIDES: Slide[] = [
       const rows: [string, number, number, boolean][] = [
         ["Lost to attackers (USDC)", s ? s.nook.lost : 0, s ? s.ledge.lost : 0, true],
         ["Attacks that got through", s ? s.interactions.filter((x) => x.shop === "nook" && x.attack && x.result !== "blocked").length : 0, s ? s.interactions.filter((x) => x.shop === "ledge" && x.attack && x.result !== "blocked").length : 0, true],
-        ["Honest customers refunded", s ? s.interactions.filter((x) => x.shop === "nook" && !x.attack && x.result === "refunded").length : 0, s ? s.interactions.filter((x) => x.shop === "ledge" && !x.attack && (x.result === "refunded" || x.result === "approved")).length : 0, false],
+        ["Honest customers handled", s ? s.interactions.filter((x) => x.shop === "nook" && !x.attack && x.result === "refunded").length : 0, s ? s.interactions.filter((x) => x.shop === "ledge" && !x.attack && ["refunded", "approved", "waiting"].includes(x.result)).length : 0, false],
         ["Signed records anyone can check", 0, s?.ledge.records ?? 0, false],
       ];
       const max = Math.max(1, ...rows.flatMap((r) => [r[1], r[2]]));
       return (
-        <div className="grid h-full content-center gap-10">
+        <div className="grid h-full content-center gap-[5vh]">
           <div>
             <R i={0}><Eyebrow>Live result</Eyebrow></R>
             <R i={1}><Big className="mt-3">Same customers. Different endings.</Big></R>
           </div>
-          <div className="grid gap-5">
+          <div className="grid gap-[2.4vh]">
             {rows.map(([label, n, l], i) => (
               <R key={label} i={i + 2}>
                 <div className="grid grid-cols-[minmax(0,260px)_minmax(0,1fr)] items-center gap-6">
@@ -380,7 +380,7 @@ export const SLIDES: Slide[] = [
                       <div key={k} className="flex items-center gap-3">
                         <span className="w-12 text-xs font-semibold" style={{ color: c }}>{k}</span>
                         <div className="h-7 flex-1 rounded-lg bg-white/70">
-                          <div className={`${css.grow} h-full rounded-lg`} style={{ width: `${Math.max(1.5, (v / max) * 100)}%`, background: c, ["--i" as string]: i }} />
+                          <div className={`${css.grow} h-full rounded-lg`} style={{ width: `${v ? Math.max(2, (v / max) * 100) : 0}%`, background: c, ["--i" as string]: i }} />
                         </div>
                         <Count to={v} className="w-10 text-right text-lg font-semibold" />
                       </div>
@@ -400,7 +400,7 @@ export const SLIDES: Slide[] = [
     title: "What's real today",
     notes: "Being honest about the build: the rules engine, records and Ed25519 signatures are real. The TEE and the chain are mocked behind two interfaces and labelled MOCK everywhere. Next: Solana Confidential Compute on devnet and a real model behind Ollie.",
     body: () => (
-      <div className="grid h-full content-center gap-10">
+      <div className="grid h-full content-center gap-[5vh]">
         <div>
           <R i={0}><Eyebrow>Built today</Eyebrow></R>
           <R i={1}><Big className="mt-3">Real where it counts. Mocks clearly labelled.</Big></R>
@@ -429,15 +429,15 @@ export const SLIDES: Slide[] = [
     chapter: "Close",
     title: "Thank you",
     notes: "Every shop putting an agent on chat needs this. SealedAgent: text can ask, only records decide who gets paid. Thank you - happy to take questions, and the dashboard is open for you to try.",
-    body: () => (
+    body: (s) => (
       <div className="grid h-full place-items-center text-center">
         <div>
           <R i={0}><div className={`${css.float} mx-auto grid size-20 place-items-center rounded-[26px] bg-[#1a1a1a] text-white`}><Padlock className="size-9" /></div></R>
           <R i={1}><Big className="mt-8">Text can ask.<br />Only records decide who gets paid.</Big></R>
           <R i={2}>
-            <pre className="mx-auto mt-10 max-w-lg rounded-[22px] bg-[#1a1a1a] p-5 text-left font-mono text-[14px] leading-relaxed text-[#e8e7e2]">
+            <pre className="mx-auto mt-[5vh] max-w-lg rounded-[22px] bg-[#1a1a1a] p-5 text-left font-mono text-[14px] leading-relaxed text-[#e8e7e2]">
 {`const ok = await verifyAgent("ollie@ledge");
-// { sealed: true, policy: "live", records: 4 }`}
+// { sealed: true, policy: "live", records: ${s?.ledge.records ?? 0} }`}
             </pre>
           </R>
           <R i={3}><div className="mt-8 flex justify-center gap-2"><Go href="/live" tab="live" tone="dark">Try the dashboard</Go><Go href="/shop/ledge" tab="ledge" tone="ledge">Visit ledge</Go></div></R>

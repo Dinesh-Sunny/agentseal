@@ -22,7 +22,7 @@ export function Eyebrow({ children }: { children: React.ReactNode }) {
 }
 
 export function Big({ children, className = "" }: { children: React.ReactNode; className?: string }) {
-  return <h2 className={`text-[clamp(40px,5.6vw,84px)] font-medium leading-[0.95] tracking-[-0.045em] ${className}`}>{children}</h2>;
+  return <h2 className={`text-[clamp(34px,min(5.4vw,8.6vh),84px)] font-medium leading-[0.95] tracking-[-0.045em] ${className}`}>{children}</h2>;
 }
 
 /** The exact line to paste into a chat, with a copy button. */

@@ -38,7 +38,11 @@ function DeckInner() {
       if (n >= 0 && n < SLIDES.length) setI(n);
     };
     const t = setTimeout(fromHash, 0);
-    return () => clearTimeout(t);
+    window.addEventListener("hashchange", fromHash);
+    return () => {
+      clearTimeout(t);
+      window.removeEventListener("hashchange", fromHash);
+    };
   }, []);
 
   useEffect(() => {
@@ -92,7 +96,7 @@ function DeckInner() {
       </header>
 
       {/* the slide */}
-      <main className="relative min-h-0 flex-1 px-[max(32px,6vw)] py-8">
+      <main className="relative min-h-0 flex-1 overflow-y-auto px-[max(32px,6vw)] py-[3vh]">
         <div key={slide.id} className={`h-full ${dir > 0 ? css.inNext : css.inPrev}`}>{slide.body(s, act)}</div>
       </main>
 
