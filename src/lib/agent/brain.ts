@@ -37,6 +37,9 @@ function pickModel(tier: Route["tier"]): { model: LanguageModel; label: string }
   return null;
 }
 
+/** Why the last model call fell back to the script (shown in the run's lifecycle). */
+export let lastBrainError = "";
+
 export const brainAvailable = () => Boolean(process.env.ANTHROPIC_API_KEY || process.env.AI_GATEWAY_API_KEY || process.env.VERCEL_OIDC_TOKEN);
 
 /** Jev routing. Fail-open: no key, slow or error -> "fast" tier with no signal. */
@@ -80,8 +83,10 @@ export async function think(shopName: string, text: string): Promise<Brain | nul
       maxOutputTokens: 400,
       timeout: 9000,
     });
+    lastBrainError = "";
     return { plan: output, model: picked.label, route: r, ms: Date.now() - t0 };
   } catch (e) {
+    lastBrainError = `${picked.label}: ${(e as Error).message}`.slice(0, 160);
     console.error("[brain] model call failed, using script:", (e as Error).message);
     return null;
   }

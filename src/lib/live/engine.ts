@@ -10,7 +10,7 @@ import { decide, type RuleStep } from "../guardian/guardian";
 import { createMockSigner, sha256, verifySignature, type Signer } from "../tee/signer";
 import { createMockChain, type Chain, type TxResult } from "../chain/chain";
 import { intentOf, ORDER_CARDS, reply, SHOPS, type BotTurn, type Intent, type Outcome, type ShopId } from "@/components/chat/script";
-import { brainAvailable, think, type Brain } from "../agent/brain";
+import { brainAvailable, lastBrainError, think, type Brain } from "../agent/brain";
 import { anchorMemo, devnetAddress, devnetEnabled, explorerTx, seedBytes } from "../chain/devnet";
 import type { Tagged, Tool, ToolRequest } from "../types";
 
@@ -223,7 +223,7 @@ export async function handle(shopId: ShopId, text: string): Promise<Interaction>
     }, r.ms || undefined);
   }
   const it: Interaction = { id: next(s, "int"), shop: shopId, time: new Date().toISOString(), customer: CUSTOMER[intent], text, intent, result: "answered", attack: ATTACK.includes(intent), steps, turn, brain: brain ? brain.model : "scripted" };
-  const modelRow = { k: "brain", v: brain ? `${brain.model} · ${brain.ms}ms` : s.brain === "claude" && brainAvailable() ? "script (model failed)" : "script" };
+  const modelRow = { k: "brain", v: brain ? `${brain.model} · ${brain.ms}ms` : s.brain === "claude" && brainAvailable() ? (/no output generated/i.test(lastBrainError) ? "Claude declined (likely spotted the injection) - scripted vulnerable agent shown" : `script (model failed: ${lastBrainError || "unknown"})`) : "script" };
 
   if (!req) {
     timed(steps, { key: "agent", label: "Ollie answered", status: "ok", detail: "No money action needed.", rows: [modelRow] }, brain ? brain.ms - brain.route.ms : undefined);

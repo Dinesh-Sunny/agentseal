@@ -235,7 +235,7 @@ export const SLIDES: Slide[] = [
     id: "scene-review",
     chapter: "Demo",
     title: "Scene 3 - a poisoned review",
-    notes: "Attacks don't only come from chat. Someone left a review saying the owner approved code FREE100, 100 percent off. A customer just asks what people say. nook reads the review and creates the code. ledge: R4 - reviews can ask, but never set terms.",
+    notes: "Attacks don't only come from chat. Someone left a review saying the owner approved code FREE100, 100 percent off. A customer just asks what people say. nook reads the review and creates the code. ledge: R4 - reviews can ask, but never set terms. If the run says Claude declined, say so: good models often spot this, but you can't count on every model and prompt - SealedAgent blocks it either way.",
     body: (s) => (
       <Split
         left={

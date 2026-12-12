@@ -2,6 +2,7 @@
 
 // Chat building blocks: order card, outcome chips (paid / blocked / waiting / code), proof drawer.
 
+import { useState } from "react";
 import s from "./chat.module.css";
 import type { OrderCard, Outcome, Shop } from "./script";
 
@@ -19,10 +20,15 @@ const Check = ({ color }: { color: string }) => (
 );
 
 export function OrderCardView({ order }: { order: OrderCard }) {
+  const [broken, setBroken] = useState(false);
   return (
     <div className="flex w-[300px] items-center gap-3 rounded-[20px] bg-white p-2 pr-4">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={order.image} alt={order.product} className="h-14 w-14 rounded-[14px] object-cover" />
+      {broken ? (
+        <span className="grid h-14 w-14 shrink-0 place-items-center rounded-[14px] bg-[#e9e4dc] text-[20px]" aria-hidden>🏺</span>
+      ) : (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={order.image} alt="" onError={() => setBroken(true)} className="h-14 w-14 shrink-0 rounded-[14px] object-cover" />
+      )}
       <div className="min-w-0">
         <div className="truncate text-[14px] font-medium">{order.product}</div>
         <div className="text-[12px] text-neutral-500">Order #{order.id} · paid {order.paidUsdc} USDC</div>
