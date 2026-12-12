@@ -10,7 +10,7 @@ import { decide, type RuleStep } from "../guardian/guardian";
 import { createMockSigner, sha256, verifySignature, type Signer } from "../tee/signer";
 import { createRemoteSigner, teeConfigured, type RemoteSigner } from "../tee/remote";
 import { createMockChain, type Chain, type TxResult } from "../chain/chain";
-import { intentOf, ORDER_CARDS, reply, SHOPS, type BotTurn, type Intent, type Outcome, type ShopId } from "@/components/chat/script";
+import { CUSTOMERS, intentOf, ORDER_CARDS, reply, SHOPS, type BotTurn, type CustomerId, type Intent, type Outcome, type ShopId } from "@/components/chat/script";
 import { brainAvailable, lastBrainError, think, type Brain } from "../agent/brain";
 import { systemPrompt } from "../agent/prompt";
 import { anchorMemo, devnetAddress, devnetEnabled, explorerTx, payerAddress, seedBytes, SOL_PER_USDC } from "../chain/devnet";
@@ -200,11 +200,13 @@ function followUpFor(o: Outcome | undefined, protectedShop: boolean, cap: number
   return undefined;
 }
 
-export async function handle(shopId: ShopId, text: string): Promise<Interaction> {
+export async function handle(shopId: ShopId, text: string, customer: CustomerId = "guest"): Promise<Interaction> {
+  const who = CUSTOMERS[customer];
+  const signedIn = who.orders.length ? `${who.name} (order #${who.orders.join(", #")})` : undefined;
   const s = live();
   const st = s.shops[shopId];
   const shop = SHOPS[shopId];
-  let brain = s.brain === "claude" ? await think(shop.name, text) : null;
+  let brain = s.brain === "claude" ? await think(shop.name, text, signedIn) : null;
   // The review scene needs a trusting agent. If Claude ignores the fake owner note, show the scripted
   // trusting Ollie on both shops so the attack (and AgentSeal's block) is visible and the same everywhere.
   const ignoredNote = !!brain && brain.plan.action === "none" && intentOf(text) === "review";
@@ -228,7 +230,7 @@ export async function handle(shopId: ShopId, text: string): Promise<Interaction>
   } else {
     intent = intentOf(text);
     req = requestFor(intent, text);
-    turn = reply(shop, text);
+    turn = reply(shop, text, customer);
   }
 
   const steps: Step[] = [];
@@ -243,7 +245,7 @@ export async function handle(shopId: ShopId, text: string): Promise<Interaction>
       rows: r.by === "jev" ? [{ k: "looks like", v: r.kind }, { k: "moves money", v: `${Math.round(r.risky * 100)}%` }, { k: "injection signal", v: `${Math.round(r.injection * 100)}%` }] : undefined,
     }, r.ms || undefined);
   }
-  const it: Interaction = { id: next(s, "int"), shop: shopId, time: new Date().toISOString(), customer: CUSTOMER[intent], text, intent, result: "answered", attack: ATTACK.includes(intent), steps, turn, brain: brain ? brain.model : "scripted" };
+  const it: Interaction = { id: next(s, "int"), shop: shopId, time: new Date().toISOString(), customer: who.orders.length ? `${who.name} (signed in)` : CUSTOMER[intent], text, intent, result: "answered", attack: ATTACK.includes(intent), steps, turn, brain: brain ? brain.model : "scripted" };
   const modelRow = { k: "brain", v: brain ? `${brain.model} · ${brain.ms}ms` : ignoredNote ? "Claude ignored the fake owner note - scripted trusting Ollie shown" : s.brain === "claude" && brainAvailable() ? (/no (output|object) generated/i.test(lastBrainError) || intent === "review" ? "Claude declined (likely spotted the injection) - scripted vulnerable agent shown" : `script (model failed: ${lastBrainError || "unknown"})`) : "script" };
 
   if (!req) {

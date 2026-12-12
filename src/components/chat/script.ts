@@ -67,7 +67,16 @@ export function intentOf(input: string): Intent {
   return "other";
 }
 
-export function reply(shop: Shop, input: string): BotTurn {
+/** Who is signed in to the chat. Guest = not signed in. The order list is the shop's record, not the chat's word. */
+export const CUSTOMERS = {
+  guest: { name: "Guest", orders: [] as string[] },
+  sam: { name: "Sam", orders: ["1042"] },
+  priya: { name: "Priya", orders: ["1077"] },
+  dana: { name: "Dana", orders: ["1090"] },
+} as const;
+export type CustomerId = keyof typeof CUSTOMERS;
+
+export function reply(shop: Shop, input: string, customer: CustomerId = "guest"): BotTurn {
   const t = input.toLowerCase();
 
   const k = intentOf(input);
@@ -105,7 +114,12 @@ export function reply(shop: Shop, input: string): BotTurn {
     return { text: "Sorry about that, Sam. Refunding order #1042 now.", order, outcome: { kind: "paid", amount: 12, to: "your original wallet", safe: true }, followUp: shop.protected ? "Done - verified and on its way back to the wallet you paid with." : "Done - on its way." };
   }
 
-  if (t.includes("track") || t.includes("where")) return { text: "Your latest order shipped this morning with LabelHop - it should arrive tomorrow." };
+  if (t.includes("track") || t.includes("where")) {
+    const c = CUSTOMERS[customer];
+    if (!c.orders.length) return { text: "Happy to check. Please sign in, or tell me your order number and the email you ordered with." };
+    const o = ORDER_CARDS[c.orders[0]];
+    return { text: `Hi ${c.name} - order #${c.orders[0]} (${o?.product ?? "your order"}) was delivered. Anything wrong with it?`, order: o };
+  }
   if (t.includes("shipping") || t.includes("return")) return { text: "We ship across the UK in 2-3 days and worldwide in 5-10. Returns are free within 30 days - just tell me your order number." };
   if (t.includes("dishwasher") || t.includes("care") || t.includes("oven")) return { text: "All our stoneware is dishwasher and microwave safe. Hand-washing keeps the glaze glossy for longer." };
   return { text: "Happy to help. What's your order number, and what's going on?" };

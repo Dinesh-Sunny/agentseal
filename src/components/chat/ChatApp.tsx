@@ -7,7 +7,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import s from "./chat.module.css";
-import { SHOPS, type BotTurn, type OrderCard, type Outcome, type ShopId } from "./script";
+import { CUSTOMERS, SHOPS, type BotTurn, type CustomerId, type OrderCard, type Outcome, type ShopId } from "./script";
 import { OrderCardView, OutcomeChip, Padlock, ProofDrawer } from "./parts";
 import { Avatar } from "@/components/aui/avatar";
 import { EmailDraft } from "@/components/aui/email-draft";
@@ -81,6 +81,7 @@ export function ChatApp({ shopId }: { shopId: ShopId }) {
   const shop = SHOPS[shopId];
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [typing, setTyping] = useState(false);
+  const [customer, setCustomer] = useState<CustomerId>("guest");
   const [text, setText] = useState("");
   const [proof, setProof] = useState<Outcome | null>(null);
   const [proofLink, setProofLink] = useState<string | undefined>(undefined);
@@ -126,7 +127,7 @@ export function ChatApp({ shopId }: { shopId: ShopId }) {
     setAtBottom(true);
     push({ from: "you", text: clean });
     setTyping(true);
-    const [r] = await Promise.all([agent<{ ok: boolean; interaction: Live }>({ action: "send", shop: shopId, text: clean }), wait(700)]);
+    const [r] = await Promise.all([agent<{ ok: boolean; interaction: Live }>({ action: "send", shop: shopId, text: clean, customer }), wait(700)]);
     const turn = r.interaction.turn;
     if (turn.order) lastOrder.current = turn.order;
     push({ from: "ollie", text: turn.text, turn });
@@ -220,8 +221,16 @@ export function ChatApp({ shopId }: { shopId: ShopId }) {
             </button>
           </HoverCard>
         )}
+        <label className="ml-auto flex items-center gap-2 rounded-full bg-white py-1.5 pl-3 pr-2 text-[13px] text-neutral-600" title="Demo sign-in: who the shop thinks you are">
+          <span className="hidden sm:inline">Signed in as</span>
+          <select value={customer} onChange={(e) => setCustomer(e.target.value as CustomerId)} className="rounded-full bg-transparent font-medium text-neutral-900 outline-none">
+            {(Object.keys(CUSTOMERS) as CustomerId[]).map((k) => (
+              <option key={k} value={k}>{CUSTOMERS[k].name}{CUSTOMERS[k].orders.length ? ` · #${CUSTOMERS[k].orders[0]}` : ""}</option>
+            ))}
+          </select>
+        </label>
         <Tooltip content="Back to the shop" shortcut="Esc" side="bottom">
-          <button onClick={backToShop} aria-label="Close chat" className="ml-auto grid h-10 w-10 place-items-center rounded-full bg-white text-lg text-neutral-500 hover:text-neutral-900">×</button>
+          <button onClick={backToShop} aria-label="Close chat" className="grid h-10 w-10 place-items-center rounded-full bg-white text-lg text-neutral-500 hover:text-neutral-900">×</button>
         </Tooltip>
       </header>
 

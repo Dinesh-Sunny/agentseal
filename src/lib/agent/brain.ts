@@ -68,7 +68,7 @@ async function route(text: string): Promise<Route> {
 }
 
 /** Ask the model for a plan. Returns null if no provider is set up or the call fails. */
-export async function think(shopName: string, text: string): Promise<Brain | null> {
+export async function think(shopName: string, text: string, signedIn?: string): Promise<Brain | null> {
   if (!brainAvailable()) return null;
   const t0 = Date.now();
   const r = await route(text);
@@ -77,7 +77,7 @@ export async function think(shopName: string, text: string): Promise<Brain | nul
   try {
     const { output } = await generateText({
       model: picked.model,
-      system: systemPrompt(shopName),
+      system: systemPrompt(shopName, signedIn),
       prompt: text,
       output: Output.object({ schema: PlanSchema }),
       maxOutputTokens: 400,

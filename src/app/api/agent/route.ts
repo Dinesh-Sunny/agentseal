@@ -6,7 +6,7 @@ import { devnetAddress, devnetBalance } from "@/lib/chain/devnet";
 import { approve, deny, handle, live, proposeCap, resetLive, setBrain, setPaused, summary, verify } from "@/lib/live/engine";
 
 const Body = z.discriminatedUnion("action", [
-  z.object({ action: z.literal("send"), shop: z.enum(["nook", "ledge"]), text: z.string().min(1).max(500) }),
+  z.object({ action: z.literal("send"), shop: z.enum(["nook", "ledge"]), text: z.string().min(1).max(500), customer: z.enum(["guest", "sam", "priya", "dana"]).optional() }),
   z.object({ action: z.literal("summary"), etag: z.string().optional() }),
   z.object({ action: z.literal("approve"), interactionId: z.string() }),
   z.object({ action: z.literal("deny"), interactionId: z.string() }),
@@ -26,7 +26,7 @@ export async function POST(request: Request) {
   const b = parsed.data;
   switch (b.action) {
     case "send":
-      return Response.json({ ok: true, interaction: await handle(b.shop, b.text) });
+      return Response.json({ ok: true, interaction: await handle(b.shop, b.text, b.customer) });
     case "summary": {
       // The dashboard polls every second; send the full summary only when it changed.
       const json = JSON.stringify(await summary());
