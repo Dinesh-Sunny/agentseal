@@ -414,15 +414,15 @@ export const SLIDES: Slide[] = [
         </div>
         <div className="grid gap-4 md:grid-cols-3">
           {[
-            ["Real now", C.good, ["Claude plans Ollie's actions (Haiku / Sonnet 5.5)", "Jev routes each message (TypeSafe)", "Guardian rules R1 - R9, rule trace", "Ed25519 signed records + 7-check verifier", "Solana devnet record per decision + key registry", "Refunds paid on devnet (SOL stands in for USDC)", "Public, delayed rule changes + kill switch", ...(s?.attestation ? ["Signing key sealed in a GCP Confidential VM (AMD SEV-SNP), attestation checked"] : [])]],
-            ["Mocked, swappable", "#b45309", [...(s?.attestation ? [] : ["TEE signer and attestation (Signer interface)"]), "USDC: devnet SOL stands in"]],
+            ["Real now", C.good, [...(s?.attestation ? ["Signing key sealed in AMD SEV-SNP (GCP Confidential VM), attestation checked"] : []), "Claude plans Ollie's actions (Haiku / Sonnet 5.5)", "Jev routes each message (TypeSafe)", "Guardian rules R1 - R9, rule trace", "Ed25519 signed records + 7-check verifier", "Solana devnet record per decision + key registry", "Refunds paid on devnet (SOL stands in for USDC)", "Public, delayed rule changes + kill switch"]],
+            ["Simulated", "#b45309", [...(s?.attestation ? [] : ["TEE signer and attestation (Signer interface)"]), "USDC: devnet SOL stands in"]],
             ["Next", "#257de0", [s?.attestation ? "Guardian itself inside the enclave" : "Confidential VM TEE signer", "Devnet USDC instead of SOL", "verifyAgent() npm SDK", "OWASP FinBot attack suite in CI"]],
           ].map(([h, c, items], i) => (
             <R key={h as string} i={i + 2}>
               <div className="h-full rounded-[28px] bg-white p-6 shadow-sm">
                 <div className="text-sm font-bold uppercase tracking-wide" style={{ color: c as string }}>{h as string}</div>
-                <ul className="mt-4 grid gap-2.5">
-                  {(items as string[]).map((x) => <li key={x} className="flex gap-2 text-[15px]"><span style={{ color: c as string }}>●</span>{x}</li>)}
+                <ul className="mt-4 grid gap-2">
+                  {(items as string[]).map((x) => <li key={x} className="flex gap-2 text-[14px] leading-snug"><span style={{ color: c as string }}>●</span>{x}</li>)}
                 </ul>
               </div>
             </R>
